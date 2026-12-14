@@ -30,3 +30,4 @@ scale_config.json
 .capture
 
 /ui
+logs/

@@ -55,6 +55,13 @@ WB2033 = bytes.fromhex("FBCE6E2B4BAF80ED969BA26B4A4B9325")
 
 ### 2.2 RootKey Derivation
 
+> **iOS Scale 3 update (2026-12-14).** Keep the CoreBluetooth UUID for connecting.
+> On the tested non-Pro scale, the six manufacturer bytes in an AD structure
+> of type `0xFF` are the MAC in reverse order. Rebuild them from Kable's
+> little-endian two-byte code and four data bytes before reversing.
+> See [MAC address discovery and pairing on iOS](IOS_PAIRING.md).
+> Use the label if the advertisement is unavailable.
+
 Derived deterministically from the scale's **true physical MAC** (encrypts the
 WorkKey exchange on 0x29):
 
@@ -69,12 +76,12 @@ def derive_root_key(mac_address: str) -> bytes:
 ```
 
 > [!IMPORTANT]
-> **macOS CoreBluetooth:** macOS hides the physical MAC and exposes a random UUID
-> (e.g. `XXXXXXXX-XXXX-...`). Do **NOT** feed that UUID to `derive_root_key()`.
-> Provide the physical MAC printed on the scale label. Linux/Windows expose the
-> real MAC via BlueZ/WinRT directly. Deriving the RootKey from the wrong identifier
-> produces a valid-length but wrong key: the handshake appears to work, yet the
-> BIA frame decrypts to garbage (impossible weights, corrupt dates).
+> **macOS CoreBluetooth.** Pass the discovered BLE device to Bleak for connection.
+> Use only the physical MAC for `derive_root_key()`. On Scale 3, `scale3.py`
+> combines the two-byte little-endian key of Bleak's `manufacturer_data` with
+> its four-byte value, then reverses all six bytes. It merges separate name and
+> manufacturer reports by peripheral UUID. The saved `ble_id` identifies the
+> peripheral if a later scan returns only its name.
 
 ### 2.3 Mutual Authentication Tokens (`tokenB` / `tokenA`)
 
@@ -161,7 +168,8 @@ the OS/stack (notably macOS CoreBluetooth), while UUIDs are stable.
 | `42596cbe-d291-4da3-8ca6-d1ae5d1c9174` | 0x2D HUID Flash Registration / tare query                  | Write / Notify   | `AES(WorkKey)` |
 | `8cc61d7d-66c0-4802-89c3-38c5a163592e` | 0x31 User Profile & Commit                                 | Write / Notify   | `AES(WorkKey)` |
 | `00002a2b-0000-1000-8000-00805f9b34fb` | 0x52 Time Sync (standard GATT)                             | Write / Notify   | Clear          |
-| `11872f15-a91d-49da-ac89-5107284f3425` | 0x5A Serial Number Info / **Weight Unit Set** (observed)   | Write / Indicate | Clear          |
+| `1f5d3d5c-496d-4290-af03-c7a8d5419741` | Scale 3 serial number (handle 0x43, 4B header + 16B ASCII) | Write / Indicate | Clear          |
+| `11872f15-a91d-49da-ac89-5107284f3425` | 0x5A Weight Unit Set (handle 0x47)                         | Write / Indicate | Clear          |
 | `7e6dbc73-42e7-45b9-a6ec-6aa2d7834695` | Weight Unit Query (observed; handle 0x4B in app)           | Write / Indicate | Clear          |
 | `4599778a-ea8a-4ffe-9499-de1ba7a03f3a` | Factory Reset control point (observed; handle 0x22 in app) | Write / Indicate | Clear          |
 | `bfc36f6e-4150-4a4b-9052-3d359e52962e` | 0x62 Device Config State (returns 1)                       | Write / Notify   | Clear          |
@@ -210,12 +218,12 @@ Short scale replies have the form `bd 04 00 XX ...` where `XX` is the status:
 ```
 6.  0x45: write 0x01 (arm binding)
 7.  0x2D: write AES-CTR(WorkKey, HUID[30B])
-8.  >>> USER STANDS ON THE SCALE NOW <<<   (feet bare, hands on handle)
+8.  The user steps onto the scale barefoot and stands still for the verification weigh-in.
         The scale takes a reference weigh-in and, once stable, replies on 0x2D:
         decrypted = [status=0][tare_weight uint16_le /100][padding]
         Capture that tare_weight — it is what makes step 11 return Code 0.
 9.  0x52: time sync
-10. 0x5A (SN), 0x7A (model), 0x62 (config) queries
+10. Serial number (0x5A in the Python reference, `1f5d3d5c` on Scale 3), 0x7A (model), 0x62 (config) queries
 11. 0x31: user profile (type=0), Estimated Weight = tare_weight from step 8  -> Code 0
 12. 0x97: arm BIA stream
 13. Receive 38-byte BIA stream (magic 0xCD), decrypt with WorkKey
@@ -383,8 +391,10 @@ reset.
 
 `scale3.py` — standalone Python (bleak + cryptography), no vendor account required.
 
-- **First launch:** prompts for physical MAC, sex, age, height; generates a random
-  HUID; runs Mode 1 (with the live validation weigh-in); saves a local config.
+- **First launch:** press Enter at `MAC [Auto]` to scan, or enter the physical
+  MAC from the label. On macOS, if the advertisement lacks a usable address,
+  the driver prompts for the label MAC after waiting for a scan response.
+  The driver generates a HUID, runs Mode 1 and saves the local configuration.
 - **Subsequent launches:** Mode 2 fast BIA read (~25 s).
 - Flags: `--debug` full packet trace; `--reconfig` reset profile;
   `--factory-reset` wipe the scale's binding/user data (§7.4) and exit — the

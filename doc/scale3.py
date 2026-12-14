@@ -10,7 +10,7 @@ https://github.com/DevOpsBenjamin/SimpleBodyGraph/tree/main/Scale3_test
 How it works:
 
 1. First launch (if scale_config.json is absent):
-   - Interactive assistant: asks for MAC, Sex, Age, Height (weight is captured
+   - Interactive assistant: asks for optional MAC, Sex, Age, Height (weight is captured
      automatically by the scale during the tare weigh-in on 0x2D).
    - Automatically generates a random HUID identifier.
    - Runs the full pairing & flash-write sequence (Mode 1):
@@ -53,6 +53,7 @@ import uuid
 from typing import Optional
 
 from bleak import BleakClient, BleakScanner
+from bleak.backends.device import BLEDevice
 from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
@@ -375,39 +376,42 @@ def is_valid_mac(mac: str) -> bool:
     return bool(re.match(r"^([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})$", mac))
 
 
+SCALE3_NAME = re.compile(r"HUAWEI Scale 3(?:-[a-z0-9]+)?", re.IGNORECASE)
+SCAN_TIMEOUT = 90.0
+SCAN_RESPONSE_WAIT = 3.0
+
+
+def scale3_mac_candidate(manufacturer_data: dict[int, bytes]) -> str | None:
+    """Bleak splits the six reversed MAC bytes into a little-endian ID and data."""
+    if len(manufacturer_data) != 1:
+        return None
+    code, data = next(iter(manufacturer_data.items()))
+    if not 0 <= code <= 0xFFFF or len(data) != 4:
+        return None
+    raw = code.to_bytes(2, "little") + data
+    if raw in (bytes(6), b"\xff" * 6):
+        return None
+    return raw[::-1].hex(":").upper()
+
+
+def prompt_mac(allow_auto: bool = True) -> str:
+    prompt = " MAC [Auto]: " if allow_auto else " MAC from the scale label: "
+    while True:
+        mac = input(prompt).strip().replace("-", ":").upper()
+        if (not mac and allow_auto) or is_valid_mac(mac):
+            return mac
+        print(" ❌ Invalid MAC format. Expected format: XX:XX:XX:XX:XX:XX.")
+
+
 def prompt_user_profile() -> dict:
-    is_macos = sys.platform == "darwin"
     print("\n" + "=" * 68)
     print(" 🔧 INITIAL SETUP OF THE HUAWEI SCALE 3 / 3 PRO DRIVER")
     print("=" * 68)
     print("Please enter your information to initialize the profile:\n")
 
     # 1. Physical MAC address
-    if is_macos:
-        print(" ℹ️ [macOS INFO]")
-        print(
-            " Apple hides the real Bluetooth MAC address and replaces it with a UUID."
-        )
-        print(" To derive the security key, we need the REAL MAC address.")
-        print(
-            " 👉 You will find it on the label on the back/underside of your scale.\n"
-        )
-        while True:
-            m = input(
-                " 👉 Physical MAC address of the scale (e.g. AA:BB:CC:DD:EE:FF): "
-            ).strip()
-            m_clean = m.replace("-", ":").upper()
-            if is_valid_mac(m_clean):
-                mac = m_clean
-                break
-            print(" ❌ Invalid MAC format. Expected format: XX:XX:XX:XX:XX:XX.")
-    else:
-        print(
-            " 👉 Enter the scale's MAC address (leave blank for automatic detection): "
-        )
-        m = input(" MAC [Auto]: ").strip()
-        m_clean = m.replace("-", ":").upper()
-        mac = m_clean if is_valid_mac(m_clean) else ""
+    print(" 👉 Press Enter to detect the scale's MAC, or enter it from the label.")
+    mac = prompt_mac()
 
     # 2. Sex
     while True:
@@ -461,7 +465,7 @@ class Scale3Driver:
         self.is_pairing = is_pairing
         self.debug = debug
         self.factory_reset_only = factory_reset_only
-        self.mac = config.get("mac", "").strip().upper()
+        self.mac = (config.get("mac") or "").strip().replace("-", ":").upper()
         self.huid = config.get("huid", generate_random_huid())
         self.sex = int(config.get("sex", 1))
         self.age = int(config.get("age", 30))
@@ -519,54 +523,96 @@ class Scale3Driver:
         )
         return iv + ct
 
-    async def scan_for_scale(self) -> any | None:
-        found_device = None
+    async def scan_for_scale(self) -> BLEDevice | None:
+        macos = sys.platform == "darwin"
         found_event = asyncio.Event()
+        found_device = None
+        names: dict[str, str] = {}
+        candidates: dict[str, str] = {}
+        pending: dict[str, BLEDevice] = {}
+        fallback_timer = None
 
         def detection_callback(device, adv):
-            nonlocal found_device
-            name = device.name or adv.local_name or ""
-            if self.mac and (
-                device.address.upper() == self.mac or device.address == self.mac
-            ):
-                self.info(
-                    f"[SCAN] Scale found by MAC: {name} [{device.address}] RSSI={adv.rssi}"
-                )
-                found_device = device
-                found_event.set()
-            elif "HaigeBLE" in name or "Scale 3" in name or "HUAWEI Scale" in name:
-                self.info(
-                    f"[SCAN] Scale found: {name} [{device.address}] RSSI={adv.rssi}"
-                )
-                found_device = device
-                found_event.set()
+            nonlocal found_device, fallback_timer
+            if found_event.is_set():
+                return
+            address = device.address
+            # A local name and manufacturer data can arrive in either order.
+            name = (adv.local_name or "").strip() or names.get(address) or (device.name or "").strip()
+            if name:
+                names[address] = name
+            likely_scale = any(s in name.lower() for s in ("haigeble", "scale 3", "huawei scale"))
+            if macos:
+                candidate = scale3_mac_candidate(adv.manufacturer_data)
+                if candidate:
+                    candidates[address] = candidate
+                mac = candidates.get(address) if SCALE3_NAME.fullmatch(name) else None
+                # Wait for the other half of a split advertisement before falling back.
+                if not mac and likely_scale and self.config.get("ble_id", address) == address:
+                    pending[address] = device
+                    if fallback_timer is None:
+                        fallback_timer = asyncio.get_running_loop().call_later(
+                            SCAN_RESPONSE_WAIT, found_event.set
+                        )
+                    return
+                pending.pop(address, None)
+                if not pending and fallback_timer:
+                    fallback_timer.cancel()
+                    fallback_timer = None
+                if not mac:
+                    return
+            else:
+                mac = address.replace("-", ":").upper()
+                if not is_valid_mac(mac) or (not self.mac and not likely_scale):
+                    return
+
+            # Never combine one scale's advertised address with another's saved MAC.
+            if self.mac and mac != self.mac:
+                return
+            self.mac = mac
+            found_device = device
+            found_event.set()
 
         print("🔍 Bluetooth scan in progress...")
         print("👉 Step on the scale to turn it on...")
         scanner = BleakScanner(detection_callback=detection_callback)
         await scanner.start()
         try:
-            await asyncio.wait_for(found_event.wait(), timeout=90.0)
-        except TimeoutError:
-            self.info("❌ Timeout exceeded (90s). Make sure the scale is turned on.")
-            await scanner.stop()
+            await asyncio.wait_for(found_event.wait(), timeout=SCAN_TIMEOUT)
+        except asyncio.TimeoutError:
+            self.info("❌ Scale not found. Wake the scale and check the configured MAC.")
             return None
-        await scanner.stop()
+        finally:
+            if fallback_timer:
+                fallback_timer.cancel()
+            await scanner.stop()
+
+        if found_device is None:
+            if len(pending) != 1:
+                self.info("❌ Cannot identify the target scale. Wake only the intended scale and retry.")
+                return None
+            found_device = next(iter(pending.values()))
+            if not self.mac:
+                print("No MAC in the advertisement. Check the label on your scale.")
+                self.mac = prompt_mac(allow_auto=False)
+        elif macos:
+            self.info("[SCAN] Scale MAC detected in manufacturer data.")
+
+        self.config["mac"] = self.mac
+        if macos:
+            self.config["ble_id"] = found_device.address
         return found_device
 
     async def run(self) -> bool:
-        device = await self.scan_for_scale()
-        if not device:
+        if self.mac and not is_valid_mac(self.mac):
+            self.info("❌ Invalid MAC in scale_config.json. Check the label or run --reconfig.")
+            return False
+        if self.factory_reset_only and not self.mac:
+            self.info("❌ Factory reset requires a saved physical MAC.")
             return False
 
-        if not self.mac and is_valid_mac(device.address):
-            self.mac = device.address.upper()
-            self.config["mac"] = self.mac
-
-        if not self.mac:
-            print(
-                "\n❌ ERROR: The scale's real physical MAC address is required to derive the key."
-            )
+        device = await self.scan_for_scale()
+        if not device:
             return False
 
         self.root_key = derive_root_key(self.mac)
@@ -574,7 +620,6 @@ class Scale3Driver:
             "FLASH PAIRING (Mode 1)" if self.is_pairing else "ROUTINE WEIGH-IN (Mode 2)"
         )
         self.info(f"[CONNECTION] Connecting to {device.address} ({mode_str})...")
-        self.dbg(f"Target Crypto MAC: {self.mac}")
 
         async with BleakClient(device) as client:
             self.info("[CONNECTION] Connected to GATT server.")
@@ -764,7 +809,7 @@ class Scale3Driver:
 
                 print("\n" + "=" * 68)
                 print(" 👣 STEP ONTO THE SCALE NOW (Flash validation weigh-in)")
-                print(" 👉 Bare feet + handle in hand. Stay still for ~5 seconds...")
+                print(" 👉 Step on barefoot and stand still for about 5 seconds.")
                 print("=" * 68 + "\n")
                 self.info(" ⏳ Waiting for tare weigh-in on the scale...")
                 try:
@@ -990,7 +1035,7 @@ class Scale3Driver:
 
             print("\n" + "=" * 70)
             print(" 👣 BIA MEASUREMENT IN PROGRESS...")
-            print(" 👉 Bare feet on the electrodes + hands firmly holding the handle.")
+            print(" 👉 Place both bare feet on the electrodes and stand still.")
             print(" (Waiting for live BIA measurement ~20s...)")
             print("=" * 70 + "\n")
 
@@ -1145,7 +1190,7 @@ def main():
         )
     print("\n" + "=" * 70)
     print(" STANDALONE BLE DRIVER — HUAWEI SCALE 3 / 3 PRO")
-    print(f" Target MAC: {config.get('mac')}")
+    print(f" Target MAC: {config.get('mac') or 'Auto'}")
     print(f" Profile HUID: {config.get('huid')}")
     print(
         f" Base Profile: Sex={config.get('sex')}, Age={config.get('age')}, Height={config.get('height')}cm, Weight={config.get('last_weight', 0.0):.2f}kg"
