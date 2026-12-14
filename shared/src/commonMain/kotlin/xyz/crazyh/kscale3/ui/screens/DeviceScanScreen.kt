@@ -8,11 +8,13 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -20,8 +22,11 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import xyz.crazyh.kscale3.ble.BleAdvertisement
@@ -35,6 +40,9 @@ import xyz.crazyh.kscale3.ui.preview.previewDevice
 import xyz.crazyh.kscale3.ui.vm.ScanFailure
 import xyz.crazyh.kscale3.ui.vm.SessionViewModel
 import xyz.crazyh.kscale3.ui.vm.isLikelyScale
+
+internal fun List<BleAdvertisement>.visibleDevices(onlyLikelyScales: Boolean): List<BleAdvertisement> =
+    if (onlyLikelyScales) filter { it.isLikelyScale() } else this
 
 /** 自动值随广播更新。开始编辑后保留用户输入，切换设备时清除上一台的覆盖值。 */
 internal data class ScanSelection(val identifier: String? = null, val manualMac: String? = null) {
@@ -104,6 +112,11 @@ private fun DeviceScanContent(
     onSaveDevice: (name: String?, bleId: String?, macInput: String) -> Boolean,
     onDone: () -> Unit,
 ) {
+    var onlyLikelyScales by rememberSaveable { mutableStateOf(false) }
+    val visibleResults = remember(results, onlyLikelyScales) {
+        results.visibleDevices(onlyLikelyScales)
+    }
+    // 筛选只影响列表，保留已选设备及用户编辑的 MAC。
     var selection by remember { mutableStateOf(ScanSelection()) }
     val selected = results.firstOrNull { it.identifier == selection.identifier }
     val macInput = selection.macInput(selected)
@@ -177,8 +190,25 @@ private fun DeviceScanContent(
             modifier = Modifier.padding(vertical = 4.dp),
         )
 
-        LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp)) {
-            items(results, key = { it.identifier }) { adv ->
+        Row(
+            modifier = Modifier.fillMaxWidth().toggleable(
+                value = onlyLikelyScales,
+                role = Role.Switch,
+                onValueChange = { onlyLikelyScales = it },
+            ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(strings.scanOnlyLikelyScales, modifier = Modifier.weight(1f))
+            Switch(checked = onlyLikelyScales, onCheckedChange = null)
+        }
+
+        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+            if (onlyLikelyScales && results.isNotEmpty() && visibleResults.isEmpty()) {
+                item {
+                    Text(strings.scanNoLikelyScales, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            items(visibleResults, key = { it.identifier }) { adv ->
                 Card(
                     onClick = {
                         selection = selection.select(adv.identifier)

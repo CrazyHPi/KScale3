@@ -110,7 +110,7 @@ class SessionViewModel(private val container: AppContainer) : ViewModel() {
         _scanResults.value = emptyList()
         scanJob = viewModelScope.launch {
             try {
-                // 不按名称过滤（名称可能为空/不符而误杀全部）——疑似秤排前，其余也显示
+                // 保留所有设备，疑似秤排前，是否筛选由配对页决定。
                 container.createBleScanner().scan()
                     .collect { adv ->
                         _adCount.value = _adCount.value + 1
@@ -528,11 +528,8 @@ class SessionViewModel(private val container: AppContainer) : ViewModel() {
     }
 }
 
-/** 名称疑似华为秤（PLAN 过滤词）；只作排序/徽章提示，不隐藏其他设备。 */
+private val likelyScaleName = Regex("HaigeBLE|Scale 3|HUAWEI Scale", RegexOption.IGNORE_CASE)
+
+/** 扫描结果的排序、筛选和徽章共用同一套名称判断。 */
 fun BleAdvertisement.isLikelyScale(): Boolean =
-    name?.let {
-        Regex(
-            "HaigeBLE|Scale 3|HUAWEI Scale",
-            RegexOption.IGNORE_CASE
-        ).containsMatchIn(it)
-    } == true
+    name?.let { likelyScaleName.containsMatchIn(it) } == true

@@ -93,6 +93,8 @@ object ZhStrings : AppStrings {
     override val scanBroadcastWakeHint: String =
         "——若一直为 0：请上秤唤醒（秤待机时不广播），并确认系统蓝牙已开"
 
+    override val scanOnlyLikelyScales: String = "只显示疑似秤"
+    override val scanNoLikelyScales: String = "暂未发现疑似秤。关闭筛选可查看所有设备。"
     override val scanUnknownDevice: String = "(未知设备)"
     override val scanLikelyScale: String = "疑似秤"
     override val scanIosHint: String =

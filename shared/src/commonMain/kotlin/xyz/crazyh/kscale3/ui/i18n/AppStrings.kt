@@ -95,6 +95,8 @@ interface AppStrings {
     val scanStop: String
     fun scanBroadcastCount(count: Int): String
     val scanBroadcastWakeHint: String
+    val scanOnlyLikelyScales: String
+    val scanNoLikelyScales: String
     val scanUnknownDevice: String
     val scanLikelyScale: String
     val scanIosHint: String

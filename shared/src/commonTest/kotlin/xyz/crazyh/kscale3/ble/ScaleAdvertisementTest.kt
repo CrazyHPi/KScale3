@@ -3,6 +3,7 @@ package xyz.crazyh.kscale3.ble
 import xyz.crazyh.kscale3.protocol.ScaleCrypto
 import xyz.crazyh.kscale3.protocol.hexToBytes
 import xyz.crazyh.kscale3.ui.screens.ScanSelection
+import xyz.crazyh.kscale3.ui.screens.visibleDevices
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -57,6 +58,18 @@ class ScaleAdvertisementTest {
         assertEquals(manual.manualMac, manual.select(id).macInput(complete))
         assertEquals("", manual.select("other").macInput(response.copy(identifier = "other")))
         assertEquals("", manual.copy(manualMac = "").macInput(complete))
+    }
+
+    @Test
+    fun filterKeepsScaleOrderAndRestoresAllDevicesWithoutRescanning() {
+        val otherScale = BleAdvertisement("haigeble", "scale", -60)
+        val headset = BleAdvertisement("Headphones", "other", -40)
+        val results = listOf(otherScale, headset, ad)
+        assertEquals(listOf(otherScale), results.visibleDevices(onlyLikelyScales = true))
+        assertEquals(listOf(otherScale, headset, ad), results.visibleDevices(onlyLikelyScales = false))
+
+        val updated = listOf(response.mergePrevious(ad), otherScale, headset)
+        assertEquals(updated.take(2), updated.visibleDevices(onlyLikelyScales = true))
     }
 
     @Test

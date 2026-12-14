@@ -109,6 +109,8 @@ object EnStrings : AppStrings {
     override val scanBroadcastWakeHint: String =
         " — if it stays 0: step on the scale to wake it (it does not advertise while idle), and make sure Bluetooth is on"
 
+    override val scanOnlyLikelyScales: String = "Show likely scales only"
+    override val scanNoLikelyScales: String = "No likely scales found. Turn off the filter to see all devices."
     override val scanUnknownDevice: String = "(unknown device)"
     override val scanLikelyScale: String = "Likely scale"
     override val scanIosHint: String =
