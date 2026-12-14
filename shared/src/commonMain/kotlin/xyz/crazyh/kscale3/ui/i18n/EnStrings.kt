@@ -97,7 +97,7 @@ object EnStrings : AppStrings {
 
     override val scanGrantPermission: String = "Grant Bluetooth permission"
     override val scanMacSection: String = "Device MAC address"
-    override val scanMacLabelIos: String = "Scale label MAC (required)"
+    override val scanMacLabelIos: String = "MAC (auto-detected, editable)"
     override val scanMacLabelAndroid: String =
         "MAC (leave blank to use scanned address; can override)"
 
@@ -112,12 +112,12 @@ object EnStrings : AppStrings {
     override val scanUnknownDevice: String = "(unknown device)"
     override val scanLikelyScale: String = "Likely scale"
     override val scanIosHint: String =
-        "On iOS, scan and select the device first (CoreBluetooth UUID); the MAC is only used for the RootKey and cannot replace scanning."
+        "Scan and select your scale to look for its MAC address in the advertisement."
 
     override val scanIosMacHint: String =
-        "Enter the MAC from the scale label (required for the RootKey)."
+        "If the MAC isn't filled in automatically, enter it from the scale label."
     override val scanSaveErrorIosSelection: String =
-        "Select a scanned device and enter the MAC from the scale label"
+        "Select a scanned device and check the MAC address"
 
     override val scanSaveErrorInvalidMac: String = "Invalid MAC format (expected XX:XX:XX:XX:XX:XX)"
     override val scanSaveUpdate: String = "Save and update device"
@@ -296,8 +296,8 @@ object EnStrings : AppStrings {
     override val weighRegisteredShort: String = "Registered"
     override val weighAdd: String = "Add"
     override val weighNewMember: String = "New member"
-    override val weighGuideTitle: String = "Step on and hold the handle"
-    override val weighGuideSubtitle: String = "Stand barefoot and still for about 10 seconds"
+    override val weighGuideTitle: String = "Step on the scale barefoot"
+    override val weighGuideSubtitle: String = "Place both feet on the electrodes and stand still for about 10 seconds"
     override fun weighLastWeigh(monthDay: String, weight: String): String =
         "Last weigh-in $monthDay · $weight"
 
@@ -305,7 +305,7 @@ object EnStrings : AppStrings {
     override val weighStateConnecting: String = "Connecting to the scale…"
     override val weighStateAwaitingTare: String = "Step on for verification"
     override val weighStateSyncing: String = "Syncing profile…"
-    override val weighStateMeasuring: String = "Stand still and hold the handle"
+    override val weighStateMeasuring: String = "Measuring…"
     override val weighStateSaving: String = "Saving…"
     override val weighStateFailed: String = "Weigh-in not completed"
     override val weighStatePaired: String = "Registration successful"

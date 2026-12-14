@@ -34,7 +34,7 @@ data class SessionTiming(
     val tare: Duration = 25.seconds,
     /** 0x52 时间同步确认（软：超时继续，同 Python）。 */
     val timeSync: Duration = 2.seconds,
-    /** 0x5A/0x7A/0x62/0x8F 查询回复（软：超时继续）。 */
+    /** SN/0x7A/0x62/0x8F 查询回复（软：超时继续）。 */
     val query: Duration = 500.milliseconds,
     /** 体重单位设置/查询回复（TECH.md §7.3；同参考实现 2s）。 */
     val unit: Duration = 2.seconds,

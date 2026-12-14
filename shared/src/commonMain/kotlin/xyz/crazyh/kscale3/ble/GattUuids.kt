@@ -26,8 +26,11 @@ object GattUuids {
     /** 0x52 时间同步（明文；⚠️ 私有 8B 布局，见 TimeSyncPacket） */
     const val TIME_SYNC = "00002a2b-0000-1000-8000-00805f9b34fb"
 
-    /** 0x5A 序列号查询（明文）；**同一特征也用于设置体重单位**（TECH.md §7.3） */
-    const val SERIAL = "11872f15-a91d-49da-ac89-5107284f3425"
+    /** Scale 3 序列号，full_reset_pair.pklg 第 161 帧发现，实际 handle 0x43。 */
+    const val SERIAL = "1f5d3d5c-496d-4290-af03-c7a8d5419741"
+
+    /** 设置体重单位（TECH.md §7.3），本次发现的 handle 为 0x47。 */
+    const val WEIGHT_UNIT_SET = "11872f15-a91d-49da-ac89-5107284f3425"
 
     /** 体重单位查询（TECH.md §7.3，官方 App 实测 handle 0x4B；旧 GATT 表未列） */
     const val WEIGHT_UNIT_QUERY = "7e6dbc73-42e7-45b9-a6ec-6aa2d7834695"
@@ -38,7 +41,7 @@ object GattUuids {
      */
     const val FACTORY_RESET = "4599778a-ea8a-4ffe-9499-de1ba7a03f3a"
 
-    /** 0x62 设备配置状态（恒回 Code 1） */
+    /** 0x62 设备配置状态（官方 iOS 在 handle 0x53 周期写入） */
     const val CONFIG = "bfc36f6e-4150-4a4b-9052-3d359e52962e"
 
     /** 0x7A 硬件型号（如 M00F7） */

@@ -33,6 +33,7 @@ internal class FrameIo(
         data class Bad(val reason: RejectReason) : Inbound
     }
 
+    private val framedUuids = FRAMED_UUIDS.filter { it !in OPTIONAL_UUIDS || peripheral.hasCharacteristic(it) }
     private val queues = mutableMapOf<String, Channel<Inbound>>()
 
     /** 每个 framed 特征的订阅就绪信号（Kable `onSubscription` 回调）。 */
@@ -41,7 +42,7 @@ internal class FrameIo(
     /** Launch session-lifetime collectors; caller cancels the returned jobs on teardown. */
     fun start(): List<Job> {
         val jobs = mutableListOf<Job>()
-        for (uuid in FRAMED_UUIDS) {
+        for (uuid in framedUuids) {
             val queue = Channel<Inbound>(Channel.BUFFERED)
             queues[uuid] = queue
             jobs += scope.launch {
@@ -59,7 +60,7 @@ internal class FrameIo(
                     throw e
                 } catch (e: Exception) {
                     // 可选特征（如单位查询）订阅失败不致命：对应步骤超时即可
-                    if (uuid in ESSENTIAL_UUIDS) {
+                    if (uuid !in OPTIONAL_UUIDS) {
                         // 订阅流失败（多为断连）→ 失败整个会话
                         throw SessionException(SessionError.Disconnected, cause = e)
                     }
@@ -91,18 +92,18 @@ internal class FrameIo(
     suspend fun awaitSubscriptions(timeout: Duration): Boolean {
         val ready = mutableSetOf<String>()
         val allReady = withTimeoutOrNull(timeout) {
-            while (ready.size < FRAMED_UUIDS.size) {
+            while (ready.size < framedUuids.size) {
                 ready += subscribed.receive()
             }
             true
         } ?: false
         // 真机诊断：iOS 上若通知未开启，表现为只有 TX 没有 RX——先看这行。
-        val missing = FRAMED_UUIDS - ready
+        val missing = framedUuids - ready
         onLog?.invoke(
             if (missing.isEmpty()) {
-                "[SUB] ${FRAMED_UUIDS.size}/${FRAMED_UUIDS.size} characteristics subscribed"
+                "[SUB] ${framedUuids.size}/${framedUuids.size} characteristics subscribed"
             } else {
-                "[SUB] ${ready.size}/${FRAMED_UUIDS.size} subscribed; missing=${missing.joinToString()}"
+                "[SUB] ${ready.size}/${framedUuids.size} subscribed; missing=${missing.joinToString()}"
             },
         )
         return allReady
@@ -188,6 +189,7 @@ internal class FrameIo(
             GattUuids.USER_PROFILE,
             GattUuids.TIME_SYNC,
             GattUuids.SERIAL,
+            GattUuids.WEIGHT_UNIT_SET,
             GattUuids.WEIGHT_UNIT_QUERY,
             GattUuids.FACTORY_RESET,
             GattUuids.CONFIG,
@@ -201,8 +203,12 @@ internal class FrameIo(
             GattUuids.CAPABILITIES_RSP,
         )
 
-        /** 订阅失败即判定断连的特征；其余（如单位查询/恢复出厂设置）失败只记日志。 */
-        val ESSENTIAL_UUIDS =
-            FRAMED_UUIDS.toSet() - setOf(GattUuids.WEIGHT_UNIT_QUERY, GattUuids.FACTORY_RESET)
+        /** 部分固件没有独立的序列号或单位特征，缺失时仍可称重。 */
+        val OPTIONAL_UUIDS = setOf(
+            GattUuids.SERIAL,
+            GattUuids.WEIGHT_UNIT_SET,
+            GattUuids.WEIGHT_UNIT_QUERY,
+            GattUuids.FACTORY_RESET,
+        )
     }
 }

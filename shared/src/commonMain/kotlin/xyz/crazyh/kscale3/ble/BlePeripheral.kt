@@ -21,6 +21,9 @@ interface BlePeripheral {
 
     suspend fun disconnect()
 
+    /** 连接后检查可选特征，兼容不同固件的 GATT 表。 */
+    fun hasCharacteristic(uuid: String): Boolean
+
     /** 按特征 [uuid] 写入；[withResponse] 指示写-有响应/写-无响应。 */
     suspend fun write(uuid: String, data: ByteArray, withResponse: Boolean)
 

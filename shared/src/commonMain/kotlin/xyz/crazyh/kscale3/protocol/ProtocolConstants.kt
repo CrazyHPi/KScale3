@@ -4,7 +4,7 @@ package xyz.crazyh.kscale3.protocol
  * 秤的真实物理 MAC 地址（RootKey 派生输入）。
  *
  * 接受 `"AA:BB:CC:DD:EE:FF"`、`"aa-bb-cc-dd-ee-ff"` 或 12 位 HEX（大小写/分隔符不敏感）。
- * ⚠️ 必须是秤身标签上的真实物理 MAC：iOS CoreBluetooth 只暴露随机 UUID，
+ * ⚠️ 使用秤广播或标签中的真实物理 MAC。iOS 的连接 UUID 不能代替 MAC，
  * 喂错会导致握手看似成功、BIA 解出乱码（体重/日期不合理）。
  */
 typealias MacAddress = String

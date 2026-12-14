@@ -34,6 +34,9 @@ internal class FakePeripheral : BlePeripheral {
 
     override val name: String? = "HaigeBLE-Scale3"
 
+    var missingCharacteristics: Set<String> = emptySet()
+    override fun hasCharacteristic(uuid: String): Boolean = uuid !in missingCharacteristics
+
     private val connected = MutableStateFlow(false)
 
     override val isConnected: StateFlow<Boolean> get() = connected

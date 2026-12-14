@@ -83,7 +83,7 @@ object ZhStrings : AppStrings {
 
     override val scanGrantPermission: String = "授权蓝牙权限"
     override val scanMacSection: String = "设备 MAC 地址"
-    override val scanMacLabelIos: String = "秤身标签 MAC（必填）"
+    override val scanMacLabelIos: String = "MAC（自动识别，可修改）"
     override val scanMacLabelAndroid: String = "MAC（留空取扫描地址，可手填覆盖）"
     override val scanChooseSection: String = "扫描 / 选择设备"
     override val scanScanning: String = "扫描中…"
@@ -96,10 +96,10 @@ object ZhStrings : AppStrings {
     override val scanUnknownDevice: String = "(未知设备)"
     override val scanLikelyScale: String = "疑似秤"
     override val scanIosHint: String =
-        "iOS 连接需先扫描并选择设备（CoreBluetooth UUID）；MAC 只用于 RootKey，不能代替扫描。"
+        "扫描并选择秤后，将尝试从广播中读取 MAC。"
 
-    override val scanIosMacHint: String = "请填写秤身标签上的 MAC（RootKey 需要）。"
-    override val scanSaveErrorIosSelection: String = "请先选择扫描到的设备，并填写秤身标签 MAC"
+    override val scanIosMacHint: String = "若未自动填入，请输入秤身标签上的 MAC。"
+    override val scanSaveErrorIosSelection: String = "请选择扫描到的设备，并确认 MAC 地址有效"
     override val scanSaveErrorInvalidMac: String = "MAC 格式无效（应为 XX:XX:XX:XX:XX:XX）"
     override val scanSaveUpdate: String = "保存并更新设备"
     override val scanSaveAndContinue: String = "保存设备并进入主界面"
@@ -266,8 +266,8 @@ object ZhStrings : AppStrings {
     override val weighRegisteredShort: String = "已注册"
     override val weighAdd: String = "添加"
     override val weighNewMember: String = "新成员"
-    override val weighGuideTitle: String = "请上秤并握住把手"
-    override val weighGuideSubtitle: String = "赤脚站立，保持约 10 秒"
+    override val weighGuideTitle: String = "请赤脚上秤"
+    override val weighGuideSubtitle: String = "双脚踩在电极上，保持静止约 10 秒"
     override fun weighLastWeigh(monthDay: String, weight: String): String =
         "上次称重 $monthDay · $weight"
 
@@ -275,7 +275,7 @@ object ZhStrings : AppStrings {
     override val weighStateConnecting: String = "正在连接秤…"
     override val weighStateAwaitingTare: String = "请上秤完成验证"
     override val weighStateSyncing: String = "正在同步档案…"
-    override val weighStateMeasuring: String = "请站稳并握住把手"
+    override val weighStateMeasuring: String = "正在测量…"
     override val weighStateSaving: String = "正在保存…"
     override val weighStateFailed: String = "称重未完成"
     override val weighStatePaired: String = "注册成功"

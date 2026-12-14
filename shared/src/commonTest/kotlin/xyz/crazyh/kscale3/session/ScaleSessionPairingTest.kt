@@ -62,9 +62,13 @@ class ScaleSessionPairingTest {
 
         scale.awaitTimeSyncAndAck()
 
-        // Mode 1 pre-profile queries 0x5A/0x7A/0x62
-        scale.awaitQuery(GattUuids.SERIAL)
-        scale.sendFrames(GattUuids.SERIAL, "SN42".encodeToByteArray(), FrameMagic.PlainDownstream)
+        // Scale 3 returns a binary header followed by a 16-byte serial.
+        scale.awaitQuery("1f5d3d5c-496d-4290-af03-c7a8d5419741")
+        scale.sendFrames(
+            GattUuids.SERIAL,
+            "001011b0".hexToBytes() + "EXAMPLE000000001".encodeToByteArray(),
+            FrameMagic.PlainDownstream,
+        )
         scale.awaitQuery(GattUuids.MODEL)
         scale.sendFrames(GattUuids.MODEL, "M00F7".encodeToByteArray(), FrameMagic.PlainDownstream)
         scale.awaitQuery(GattUuids.CONFIG)
@@ -96,7 +100,7 @@ class ScaleSessionPairingTest {
         assertIs<SessionState.Paired>(session.state.value)
 
         // hardwareInfo captured from queries
-        assertEquals("SN42", session.hardwareInfo.value.serial)
+        assertEquals("EXAMPLE000000001", session.hardwareInfo.value.serial)
         assertEquals("M00F7", session.hardwareInfo.value.model)
         assertEquals(1, session.hardwareInfo.value.configCode)
 
@@ -108,6 +112,7 @@ class ScaleSessionPairingTest {
     @Test
     fun pair_unbindSwitchEnabled_writesUnbindAfterProfile() = runTest {
         val scale = TestScale()
+        scale.peripheral.missingCharacteristics = setOf(GattUuids.SERIAL)
         val session = ScaleSessionImpl(scale.peripheral, options(sendUnbindStep = true))
         val job = async { session.pair(draft, TEST_MAC) }
 
@@ -116,7 +121,7 @@ class ScaleSessionPairingTest {
         scale.collectFrames(GattUuids.HUID_TARE, 4)
         scale.sendEncrypted(GattUuids.HUID_TARE, tarePayload())
         scale.awaitTimeSyncAndAck()
-        scale.awaitQuery(GattUuids.SERIAL)
+        // No serial characteristic on this firmware.
         scale.awaitQuery(GattUuids.MODEL)
         scale.awaitQuery(GattUuids.CONFIG)
         scale.profileExchange(code = 0)

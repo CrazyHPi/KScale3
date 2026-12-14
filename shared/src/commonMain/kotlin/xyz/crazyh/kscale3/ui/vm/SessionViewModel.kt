@@ -107,6 +107,7 @@ class SessionViewModel(private val container: AppContainer) : ViewModel() {
         _scanning.value = true
         _scanError.value = null
         _adCount.value = 0
+        _scanResults.value = emptyList()
         scanJob = viewModelScope.launch {
             try {
                 // 不按名称过滤（名称可能为空/不符而误杀全部）——疑似秤排前，其余也显示
@@ -114,7 +115,8 @@ class SessionViewModel(private val container: AppContainer) : ViewModel() {
                     .collect { adv ->
                         _adCount.value = _adCount.value + 1
                         _scanResults.update { list ->
-                            (list.filter { it.identifier != adv.identifier } + adv).sortedWith(
+                            val merged = adv.mergePrevious(list.find { it.identifier == adv.identifier })
+                            (list.filter { it.identifier != adv.identifier } + merged).sortedWith(
                                 compareByDescending<BleAdvertisement> { it.isLikelyScale() }
                                     .thenByDescending { it.rssi },
                             )
@@ -137,7 +139,7 @@ class SessionViewModel(private val container: AppContainer) : ViewModel() {
     /**
      * 保存配对设备。
      * @param bleId 扫描到的连接标识（Android=MAC / iOS=CoreBluetooth UUID）；手填 MAC 未扫时用 mac 兜底。
-     * @param macInput 手填 MAC（可空：Android 取扫描地址）；iOS 必填（秤身标签）。
+     * @param macInput 自动填入或用户修改的 MAC，Android 留空时取扫描地址。
      * @return false = MAC 非法/缺失。
      */
     fun saveDevice(name: String?, bleId: String?, macInput: String): Boolean {
@@ -478,7 +480,6 @@ class SessionViewModel(private val container: AppContainer) : ViewModel() {
                 _busy.value = false
                 return@launch
             }
-            println("[KScale3] session start: mac=${device.mac} bleId=${device.bleId}")
             val stateJob = launch { s.state.collect { _sessionState.value = it } }
             val infoJob = launch { s.hardwareInfo.collect { _hardwareInfo.value = it } }
             var cancelled = false

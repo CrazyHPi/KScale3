@@ -65,12 +65,16 @@ class KableBlePeripheral(private val peripheral: Peripheral) : BlePeripheral {
     }
 
     /** 在服务发现结果里按特征 UUID 解析（连接后可用；多服务同 UUID 时取首个）。 */
-    private fun characteristic(uuid: String): DiscoveredCharacteristic {
+    override fun hasCharacteristic(uuid: String): Boolean = findCharacteristic(uuid) != null
+
+    private fun characteristic(uuid: String): DiscoveredCharacteristic =
+        findCharacteristic(uuid) ?: error("Characteristic $uuid not discovered on ${peripheral.identifier}")
+
+    private fun findCharacteristic(uuid: String): DiscoveredCharacteristic? {
         val target = uuid.lowercase()
         return peripheral.services.value.orEmpty()
             .asSequence()
             .flatMap { service -> service.characteristics.asSequence() }
             .firstOrNull { it.characteristicUuid.toString().lowercase() == target }
-            ?: error("Characteristic $uuid not discovered on ${peripheral.identifier}")
     }
 }

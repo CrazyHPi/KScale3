@@ -29,11 +29,11 @@ class ScaleSessionWeightUnitTest {
 
         // 0x5A 无响应写，帧 = DB 04 00 02 70 80（黄金向量）
         val write = scale.peripheral.awaitWrite()
-        assertEquals(GattUuids.SERIAL, write.uuid)
+        assertEquals("11872f15-a91d-49da-ac89-5107284f3425", write.uuid)
         assertContentEquals("db0400027080".hexToBytes(), write.data)
         assertEquals(false, write.withResponse)
 
-        scale.sendUnitReply(GattUuids.SERIAL, 0) // BD 04 00 00（设置确认）
+        scale.sendUnitReply(GattUuids.WEIGHT_UNIT_SET, 0) // BD 04 00 00（设置确认）
         job.await()
 
         assertEquals(WeightUnit.Lb, session.hardwareInfo.value.weightUnit)
@@ -55,7 +55,7 @@ class ScaleSessionWeightUnitTest {
 
         scale.handshake(autoQueryUnit = false)
         scale.peripheral.awaitWrite()
-        scale.sendUnitReply(GattUuids.SERIAL, 1) // 非 0 = 设置失败
+        scale.sendUnitReply(GattUuids.WEIGHT_UNIT_SET, 1) // 非 0 = 设置失败
 
         val error = assertIs<SessionException>(job.await().exceptionOrNull())
         assertEquals(SessionError.UnexpectedReply("weightUnitSet", 1), error.error)

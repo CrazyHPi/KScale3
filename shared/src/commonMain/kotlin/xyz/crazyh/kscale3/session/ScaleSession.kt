@@ -20,7 +20,7 @@ interface ScaleSession {
     /** 全部步骤状态，供 UI 显示引导文案。 */
     val state: StateFlow<SessionState>
 
-    /** 查询捕获的设备信息（0x5A SN / 0x7A 型号 / 0x62 配置码 / 0x8F 原始历史，供 SettingsScreen）。 */
+    /** 查询捕获的设备信息（SN / 0x7A 型号 / 0x62 配置码 / 0x8F 原始历史，供 SettingsScreen）。 */
     val hardwareInfo: StateFlow<HardwareInfo>
 
     /**
@@ -86,7 +86,7 @@ sealed interface PairingResult {
 
 /** 查询步骤捕获的设备信息（0x8F 历史格式未知，[historyRaw] 留 hex 原文备用）。 */
 data class HardwareInfo(
-    /** 0x5A 序列号 */
+    /** 序列号 */
     val serial: String? = null,
     /** 0x7A 硬件型号（如 M00F7） */
     val model: String? = null,

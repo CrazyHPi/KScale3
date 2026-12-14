@@ -22,8 +22,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import xyz.crazyh.kscale3.ble.BleAdvertisement
@@ -38,13 +36,22 @@ import xyz.crazyh.kscale3.ui.vm.ScanFailure
 import xyz.crazyh.kscale3.ui.vm.SessionViewModel
 import xyz.crazyh.kscale3.ui.vm.isLikelyScale
 
+/** 自动值随广播更新。开始编辑后保留用户输入，切换设备时清除上一台的覆盖值。 */
+internal data class ScanSelection(val identifier: String? = null, val manualMac: String? = null) {
+    fun select(id: String): ScanSelection =
+        if (identifier == null || identifier == id) copy(identifier = id) else ScanSelection(id)
+
+    fun macInput(selected: BleAdvertisement?): String =
+        manualMac ?: selected?.suggestedMac.orEmpty()
+}
+
 /** 保存设备的本地校验错误（存原因而非已渲染文案，切换语言后可重新映射）。 */
 private enum class DeviceScanError { IosSelectionRequired, InvalidMac }
 
 /**
  * 设备扫描/配对屏（PLAN UI-1）：
  * 扫描列表（名称/RSSI，疑似秤置顶）
- * + MAC 输入框（iOS 必填并提示"见秤身标签"；Android 可留空取扫描地址，也可手填覆盖）
+ * + MAC 输入框（自动识别，可手动修改）
  * + 保存设备 → 进入主界面。
  */
 @Composable
@@ -97,10 +104,10 @@ private fun DeviceScanContent(
     onSaveDevice: (name: String?, bleId: String?, macInput: String) -> Boolean,
     onDone: () -> Unit,
 ) {
-    var macInput by remember { mutableStateOf("") }
-    var selectedId by remember { mutableStateOf<String?>(null) }
+    var selection by remember { mutableStateOf(ScanSelection()) }
+    val selected = results.firstOrNull { it.identifier == selection.identifier }
+    val macInput = selection.macInput(selected)
     var error by remember { mutableStateOf<DeviceScanError?>(null) }
-    val macFocus = remember { FocusRequester() }
     val strings = LocalStrings.current
 
     Column(Modifier.fillMaxSize().imePadding().padding(16.dp)) {
@@ -137,12 +144,12 @@ private fun DeviceScanContent(
         SectionTitle(strings.scanMacSection)
         OutlinedTextField(
             value = macInput,
-            onValueChange = { macInput = it; error = null },
+            onValueChange = { selection = selection.copy(manualMac = it); error = null },
             label = {
                 Text(if (isIos) strings.scanMacLabelIos else strings.scanMacLabelAndroid)
             },
             singleLine = true,
-            modifier = Modifier.fillMaxWidth().focusRequester(macFocus),
+            modifier = Modifier.fillMaxWidth(),
         )
 
         SectionTitle(strings.scanChooseSection)
@@ -174,16 +181,8 @@ private fun DeviceScanContent(
             items(results, key = { it.identifier }) { adv ->
                 Card(
                     onClick = {
-                        selectedId = adv.identifier
-                        // Android：扫描地址多为真实 MAC，自动带入（仍可手填覆盖）
-                        if (!isIos && macInput.isBlank() && adv.identifier.isValidMacAddress()) {
-                            macInput = adv.identifier
-                        }
-                        // iOS：UUID 不能当 MAC 用；选中后直接聚焦 MAC 输入框，
-                        // 避免用户以为"点了设备就该能保存"却找不到被键盘挡住的保存按钮。
-                        if (isIos && !macInput.isValidMacAddress()) {
-                            macFocus.requestFocus()
-                        }
+                        selection = selection.select(adv.identifier)
+                        error = null
                     },
                     modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                 ) {
@@ -208,8 +207,6 @@ private fun DeviceScanContent(
                 }
             }
         }
-
-        val selected = results.firstOrNull { it.identifier == selectedId }
 
         if (isIos) {
             val hint = when {

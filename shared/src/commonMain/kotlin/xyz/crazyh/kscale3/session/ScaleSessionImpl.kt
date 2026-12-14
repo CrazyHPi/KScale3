@@ -110,11 +110,11 @@ class ScaleSessionImpl(
         runAuxiliaryOperation(mac) { io ->
             // 无响应写（TECH.md §7.3）；确认是同特征的 Indication `BD 04 00 00`
             io.writeRaw(
-                GattUuids.SERIAL,
+                GattUuids.WEIGHT_UNIT_SET,
                 WeightUnitPacket.setFrame(unit.code),
                 withResponse = false
             )
-            val frame = io.await(GattUuids.SERIAL, "weightUnitSet", options.timing.unit)
+            val frame = io.await(GattUuids.WEIGHT_UNIT_SET, "weightUnitSet", options.timing.unit)
             val code = WeightUnitPacket.replyCode(frame.payload)
             if (code != 0) throw SessionException(
                 SessionError.UnexpectedReply(
@@ -517,7 +517,7 @@ class ScaleSessionImpl(
         )
         io.awaitSoft(GattUuids.TIME_SYNC, "timeSync", timing.timeSync)
 
-        // Mode 1 only: 0x5A/0x7A/0x62 queries (Python STEP3.5, diff note 4)
+        // Mode 1 only: serial/model/config queries (Python STEP3.5, diff note 4)
         if (mode is Mode.Pairing) {
             querySerial(io)
             queryModel(io)
@@ -697,10 +697,17 @@ class ScaleSessionImpl(
     // ---- query steps (soft timeout; results go to hardwareInfo) ----
 
     private suspend fun querySerial(io: FrameIo) {
-        val frame = query(io, GattUuids.SERIAL, "0x5A")
-        if (frame != null) {
-            _hardwareInfo.value = _hardwareInfo.value.copy(serial = textOf(frame))
-        }
+        if (!peripheral.hasCharacteristic(GattUuids.SERIAL)) return
+        val frame = query(io, GattUuids.SERIAL, "serial") ?: return
+        // Scale 3 返回 4 字节头 + 16 字节 ASCII 序列号，兼容直接返回文本的设备。
+        val data = frame.payload
+        val serial = if (data.size == 20 &&
+            data[0] == 0.toByte() && data[1] == 0x10.toByte() &&
+            data[2] == 0x11.toByte() && data[3] == 0xb0.toByte()
+        ) {
+            data.decodeToString(4, data.size)
+        } else textOf(frame)
+        _hardwareInfo.value = _hardwareInfo.value.copy(serial = serial)
     }
 
     private suspend fun queryModel(io: FrameIo) {
