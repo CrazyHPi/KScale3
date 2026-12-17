@@ -12,6 +12,7 @@ import xyz.crazyh.kscale3.data.db.toDb
 import xyz.crazyh.kscale3.data.db.toEpochMs
 import xyz.crazyh.kscale3.domain.UserProfile
 import xyz.crazyh.kscale3.domain.UserProfileDraft
+import xyz.crazyh.kscale3.protocol.macKey
 
 /** [UserRepository] 的 SQLDelight 实装（`user_profile` 表）。 */
 class SqlUserRepository(
@@ -55,9 +56,14 @@ class SqlUserRepository(
         }
     }
 
-    override suspend fun markRegistered(id: Long, huid: String, registeredAt: Instant) {
+    override suspend fun markRegistered(
+        id: Long,
+        huid: String,
+        registeredAt: Instant,
+        mac: String
+    ) {
         db.transaction {
-            queries.markRegistered(huid, registeredAt.toEpochMs(), id)
+            queries.markRegistered(huid, registeredAt.toEpochMs(), mac.macKey(), id)
         }
     }
 
@@ -82,4 +88,5 @@ private fun User_profile.toDomain(): UserProfile = UserProfile(
     registeredAt = registered_at?.let { instantFromEpochMs(it) },
     createdAt = instantFromEpochMs(created_at),
     lastWeightKg = last_weight_kg,
+    registeredMac = registered_mac,
 )

@@ -34,6 +34,7 @@ class ScaleSessionPersistentConnectionTest {
         heightCm = 175,
         goalWeightKg = null,
         huid = "30033000012345678",
+        registeredMac = TEST_MAC,
         registeredAt = Instant.fromEpochMilliseconds(0),
         createdAt = Instant.fromEpochMilliseconds(0),
         lastWeightKg = 62.34,

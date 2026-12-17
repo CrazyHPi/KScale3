@@ -128,16 +128,12 @@ private fun WeighInContent(
     val extra = LocalKScaleExtraColors.current
 
     // 默认选第一位已注册成员；成员被删除/注册状态变化时同步对象。
-    LaunchedEffect(users) {
-        val current = selected
-        selected = when {
-            current != null -> users.firstOrNull { it.id == current.id }
-                ?: users.firstOrNull { it.huid != null }
-                ?: users.firstOrNull()
-
-            else -> users.firstOrNull { it.huid != null } ?: users.firstOrNull()
-        }
+    LaunchedEffect(users, device?.mac) {
+        selected = users.firstOrNull { it.id == selected?.id && it.isRegisteredOn(device?.mac) }
+            ?: users.firstOrNull { it.isRegisteredOn(device?.mac) }
+                    ?: users.firstOrNull()
     }
+    val canWeigh = selected?.isRegisteredOn(device?.mac) == true
 
     val failed = sessionState as? SessionState.Failed
     val guideTitle = when (sessionState) {
@@ -212,8 +208,10 @@ private fun WeighInContent(
                     MemberSelectorItem(
                         user = user,
                         selected = selected?.id == user.id,
+                        registered = user.isRegisteredOn(device?.mac),
                         onClick = {
-                            if (user.huid != null) selected = user else onGoRegister()
+                            if (user.isRegisteredOn(device?.mac)) selected =
+                                user else onGoRegister()
                         },
                     )
                 }
@@ -272,7 +270,9 @@ private fun WeighInContent(
             }
             RecoveryRow(
                 error = error.error,
-                onRetry = { selected?.let(onStartWeighIn) },
+                onRetry = if (canWeigh && !error.duringRegistration) {
+                    { selected?.let(onStartWeighIn) }
+                } else null,
                 onGoRegister = onGoRegister,
                 onChangeUser = { selected = null },
                 onGoDevice = onGoDevice,
@@ -291,6 +291,11 @@ private fun WeighInContent(
                 onClick = onAddMember,
             )
 
+            !busy && !canWeigh -> PrimaryAction(
+                label = strings.weighRecoveryGoRegister,
+                onClick = onGoRegister,
+            )
+
             busy -> OutlinedButton(
                 onClick = onCancelSession,
                 shape = CircleShape,
@@ -300,9 +305,9 @@ private fun WeighInContent(
             }
 
             else -> PrimaryAction(
-                label = if (failed != null) strings.commonRetry else strings.weighStart,
+                label = if (failed?.duringRegistration == false) strings.commonRetry else strings.weighStart,
                 onClick = { selected?.let(onStartWeighIn) },
-                enabled = selected?.huid != null,
+                enabled = canWeigh,
             )
         }
 
@@ -423,11 +428,11 @@ private fun DeviceBar(
 private fun MemberSelectorItem(
     user: UserProfile,
     selected: Boolean,
+    registered: Boolean,
     onClick: () -> Unit,
 ) {
     val strings = LocalStrings.current
     val extra = LocalKScaleExtraColors.current
-    val registered = user.huid != null
     Column(
         Modifier.width(78.dp).clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -509,7 +514,7 @@ private fun AddMemberItem(onClick: () -> Unit) {
 @Composable
 private fun RecoveryRow(
     error: SessionError,
-    onRetry: () -> Unit,
+    onRetry: (() -> Unit)?,
     onGoRegister: () -> Unit,
     onChangeUser: () -> Unit,
     onGoDevice: () -> Unit,
@@ -534,7 +539,11 @@ private fun RecoveryRow(
                 Text(strings.weighRecoveryEditMac)
             }
 
-            else -> TextButton(onClick = onRetry) { Text(strings.commonRetry) }
+            else -> if (onRetry != null) {
+                TextButton(onClick = onRetry) { Text(strings.commonRetry) }
+            } else {
+                TextButton(onClick = onGoRegister) { Text(strings.weighRecoveryGoRegister) }
+            }
         }
     }
 }

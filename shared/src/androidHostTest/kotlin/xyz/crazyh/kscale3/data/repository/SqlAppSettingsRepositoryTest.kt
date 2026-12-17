@@ -43,7 +43,7 @@ class SqlAppSettingsRepositoryTest {
     @Test
     fun settings_migration_v2_addsAppSettingTable() = runTest {
         val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
-        assertEquals(3L, KScale3Database.Schema.version)
+        assertEquals(4L, KScale3Database.Schema.version)
         KScale3Database.Schema.migrate(driver, 2, 3)
 
         val repo = SqlAppSettingsRepository(KScale3Database(driver))

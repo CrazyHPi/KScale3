@@ -15,7 +15,6 @@ import xyz.crazyh.kscale3.protocol.FrameCodec
 import xyz.crazyh.kscale3.protocol.FrameMagic
 import xyz.crazyh.kscale3.protocol.FrameReassembler
 import xyz.crazyh.kscale3.protocol.RejectReason
-import xyz.crazyh.kscale3.protocol.toHex
 import kotlin.time.Duration
 
 /**
@@ -49,7 +48,7 @@ internal class FrameIo(
                 val reassembler = FrameReassembler()
                 try {
                     peripheral.observe(uuid) { subscribed.trySend(uuid) }.collect { raw ->
-                        onLog?.invoke("[RX $uuid] ${raw.toHex()}")
+                        onLog?.invoke("[RX $uuid] ${raw.size}B")
                         when (val r = reassembler.feed(raw)) {
                             is FeedResult.Complete -> queue.trySend(Inbound.Message(r.frame))
                             is FeedResult.Rejected -> queue.trySend(Inbound.Bad(r.reason))
@@ -64,7 +63,7 @@ internal class FrameIo(
                         // 订阅流失败（多为断连）→ 失败整个会话
                         throw SessionException(SessionError.Disconnected, cause = e)
                     }
-                    onLog?.invoke("[RX $uuid] subscribe failed (optional, ignored): ${e.message}")
+                    onLog?.invoke("[RX $uuid] subscribe failed (optional, ignored)")
                 }
             }
         }
@@ -72,7 +71,7 @@ internal class FrameIo(
             jobs += scope.launch {
                 try {
                     peripheral.observe(uuid)
-                        .collect { raw -> onLog?.invoke("[RX $uuid] ${raw.toHex()}") }
+                        .collect { raw -> onLog?.invoke("[RX $uuid] ${raw.size}B") }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -144,7 +143,11 @@ internal class FrameIo(
     }
 
     private suspend fun safeWrite(uuid: String, data: ByteArray, withResponse: Boolean) {
-        onLog?.invoke("[TX $uuid] ${data.toHex()}")
+        // 与订阅使用同一份发现结果，缺失的可选特征不能写入或等待响应。
+        if (uuid in OPTIONAL_UUIDS && uuid !in framedUuids) {
+            throw SessionException(SessionError.UnsupportedFeature)
+        }
+        onLog?.invoke("[TX $uuid] ${data.size}B")
         try {
             peripheral.write(uuid, data, withResponse)
         } catch (e: CancellationException) {
@@ -166,10 +169,10 @@ internal class FrameIo(
         }
     }
 
-    /** 写失败映射：连接类 → Disconnected；其余原样抛（编程错误不掩盖）。 */
-    private fun wrapWrite(e: Exception): Exception {
-        if (isDisconnectLike(e)) return SessionException(SessionError.Disconnected, cause = e)
-        return e
+    private fun wrapWrite(e: Exception): SessionException {
+        if (e is SessionException) return e
+        val error = if (isDisconnectLike(e)) SessionError.Disconnected else SessionError.WriteFailed
+        return SessionException(error, cause = e)
     }
 
     private fun isDisconnectLike(e: Exception): Boolean {

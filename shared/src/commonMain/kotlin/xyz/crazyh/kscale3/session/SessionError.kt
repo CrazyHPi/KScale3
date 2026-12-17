@@ -15,6 +15,9 @@ sealed interface SessionError {
     data class Timeout(val step: String) : SessionError
 
     data object Disconnected : SessionError
+    data object UnsupportedFeature : SessionError
+    data object WriteFailed : SessionError
+    data object RegistrationSaveFailed : SessionError
 
     /** 帧 CRC/长度/序号校验失败（[xyz.crazyh.kscale3.protocol.FeedResult.Rejected] → 此）。 */
     data object CrcError : SessionError

@@ -17,6 +17,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -75,6 +76,10 @@ fun DeviceScanScreen(
     val isIos = remember { isIosPlatform() }
     val permission = rememberBluetoothPermission()
 
+    DisposableEffect(vm) {
+        onDispose { vm.stopScan() }
+    }
+
     // 进入页面即申请蓝牙权限（Android 运行时；iOS 无操作）
     LaunchedEffect(Unit) {
         if (!permission.granted) permission.request()
@@ -92,7 +97,7 @@ fun DeviceScanScreen(
         onStartScan = vm::startScan,
         onStopScan = vm::stopScan,
         onSaveDevice = { name, bleId, macInput -> vm.saveDevice(name, bleId, macInput) },
-        onDone = onDone,
+        onDone = { vm.stopScan(); onDone() },
     )
 }
 

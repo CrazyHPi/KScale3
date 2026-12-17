@@ -46,6 +46,9 @@ object ZhStrings : AppStrings {
     override fun errorTimeout(step: String): String =
         "等待超时（$step）——请靠近秤并保持上秤姿势后重试"
 
+    override val errorUnsupportedFeature: String = "这台秤不支持此功能"
+    override val errorWriteFailed: String = "蓝牙写入失败，请重试"
+    override val errorRegistrationSaveFailed: String = "秤已确认注册，但本机保存失败。请重新注册。"
     override val errorDisconnected: String = "连接断开——请靠近秤后重试"
     override val errorCrc: String = "通信校验失败——请重试"
     override val errorMacInvalid: String = "MAC 可能错误——请核对秤身标签后修改"
@@ -188,7 +191,7 @@ object ZhStrings : AppStrings {
     override val settingsFactoryReset: String = "秤恢复出厂设置"
     override val settingsLanguage: String = "语言"
     override val settingsDebugMode: String = "调试模式"
-    override val settingsLogFramesOnly: String = "日志 仅显示帧 (hex)"
+    override val settingsLogFramesOnly: String = "仅记录通信步骤与帧长度"
     override val settingsLogEmpty: String = "（暂无——发起一次称重/注册后显示）"
     override val settingsForgetDeviceTitle: String = "删除秤？"
     override val settingsForgetDeviceMessage: String =

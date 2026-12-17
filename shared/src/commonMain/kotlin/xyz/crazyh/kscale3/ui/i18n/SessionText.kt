@@ -34,6 +34,9 @@ fun AppStrings.errorText(error: SessionError): String = when (error) {
     SessionError.MissingTare -> errorMissingTare
     is SessionError.Timeout -> errorTimeout(error.step)
     SessionError.Disconnected -> errorDisconnected
+    SessionError.UnsupportedFeature -> errorUnsupportedFeature
+    SessionError.WriteFailed -> errorWriteFailed
+    SessionError.RegistrationSaveFailed -> errorRegistrationSaveFailed
     SessionError.CrcError -> errorCrc
     SessionError.MacInvalid -> errorMacInvalid
     is SessionError.UnexpectedReply -> errorUnexpectedReply(error.step, error.code)

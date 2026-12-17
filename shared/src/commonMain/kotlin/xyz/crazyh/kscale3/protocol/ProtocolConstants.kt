@@ -18,6 +18,9 @@ fun MacAddress.isValidMacAddress(): Boolean {
     return cleaned.length == 12 && cleaned.all { it in "0123456789ABCDEF" || it in "0123456789abcdef" }
 }
 
+/** 比较物理地址时忽略分隔符和大小写，与 RootKey 的输入一致。 */
+internal fun MacAddress.macKey(): String = replace(":", "").replace("-", "").uppercase()
+
 /** 协议静态常量与固定线上报文（TECH.md §2.1 / §3）。 */
 object ProtocolConstants {
     /** 认证静态常量（TECH.md §2.1）。 */

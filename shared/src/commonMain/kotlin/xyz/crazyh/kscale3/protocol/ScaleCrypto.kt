@@ -1,6 +1,5 @@
 package xyz.crazyh.kscale3.protocol
 
-import xyz.crazyh.kscale3.protocol.ScaleCrypto.encryptAesCtr
 import xyz.crazyh.kscale3.protocol.crypto.aesCtrDecrypt
 import xyz.crazyh.kscale3.protocol.crypto.aesCtrEncrypt
 import xyz.crazyh.kscale3.protocol.crypto.hmacSha256
@@ -26,7 +25,7 @@ object ScaleCrypto {
      * 向量：`deriveRootKey("AA:BB:CC:DD:EE:FF") == deriveRootKey("aabbccddeeff") == d0d01fae597b65147ee89b03e26dd8ec`。
      */
     fun deriveRootKey(mac: MacAddress): ByteArray {
-        val cleaned = mac.replace(":", "").replace("-", "").uppercase()
+        val cleaned = mac.macKey()
         require(cleaned.length == 12 && cleaned.all { it in "0123456789ABCDEF" }) {
             "MAC must be 12 hex digits (got: $mac)"
         }

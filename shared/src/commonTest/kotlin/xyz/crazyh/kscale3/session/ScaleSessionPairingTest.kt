@@ -41,7 +41,8 @@ class ScaleSessionPairingTest {
     @Test
     fun pair_fullHappyPath() = runTest {
         val scale = TestScale()
-        val session = ScaleSessionImpl(scale.peripheral, options())
+        val log = mutableListOf<String>()
+        val session = ScaleSessionImpl(scale.peripheral, options().copy(onLog = { log.add(it) }))
         val job = async { session.pair(draft, TEST_MAC) }
 
         scale.handshake()
@@ -98,6 +99,11 @@ class ScaleSessionPairingTest {
         assertEquals(result.huid, huidPlain.decodeToString().trim(Char(0)))
         assertEquals(72.50, result.result?.weightKg)
         assertIs<SessionState.Paired>(session.state.value)
+        assertTrue(log.any { it.startsWith("[RX") })
+        assertTrue(log.none { line ->
+            listOf("62.34", "6234", "72.5", "21.5", "hr=", "feet=", "005a1800", result.huid)
+                .any { it in line }
+        })
 
         // hardwareInfo captured from queries
         assertEquals("EXAMPLE000000001", session.hardwareInfo.value.serial)
@@ -348,6 +354,7 @@ class ScaleSessionPairingTest {
                         heightCm = 175,
                         goalWeightKg = null,
                         huid = "30033000012345678",
+                        registeredMac = TEST_MAC,
                         registeredAt = null,
                         createdAt = kotlinx.datetime.Instant.fromEpochMilliseconds(0),
                     ),

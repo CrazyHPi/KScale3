@@ -16,4 +16,7 @@ interface DeviceRepository {
 
     /** 忘记已配对的秤（仅清 `paired_device`；用户档案/HUID/测量记录不受影响）。 */
     suspend fun clear()
+
+    /** 收到恢复出厂确认后，清除该秤的注册和配对，保留档案与历史。 */
+    suspend fun clearAfterFactoryReset(mac: String)
 }

@@ -53,7 +53,7 @@ data class ScanFailure(val detail: String?)
 
 /**
  * 设备扫描/配对/称重/结果暂存的共享 ViewModel（DeviceScan/Users/WeighIn/Result 共用一个实例）。
- * 每次操作新建 ScaleSession（PLAN：每次称重/配对新建会话）。
+ * 同一台秤复用连接，换秤或忘记设备时关闭。
  */
 class SessionViewModel(private val container: AppContainer) : ViewModel() {
 
@@ -108,7 +108,7 @@ class SessionViewModel(private val container: AppContainer) : ViewModel() {
         _scanError.value = null
         _adCount.value = 0
         _scanResults.value = emptyList()
-        scanJob = viewModelScope.launch {
+        val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
             try {
                 // 保留所有设备，疑似秤排前，是否筛选由配对页决定。
                 container.createBleScanner().scan()
@@ -122,18 +122,27 @@ class SessionViewModel(private val container: AppContainer) : ViewModel() {
                             )
                         }
                     }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // 权限缺失/蓝牙关闭等（Kable 会抛 IllegalStateException）——转为提示，不崩溃
-                _scanError.value = ScanFailure(e.message)
+                if (scanJob === coroutineContext[Job]) _scanError.value = ScanFailure(e.message)
             } finally {
-                _scanning.value = false
+                if (scanJob === coroutineContext[Job]) {
+                    scanJob = null
+                    _scanning.value = false
+                }
             }
         }
+        scanJob = job
+        job.start()
     }
 
     fun stopScan() {
-        scanJob?.cancel()
+        val job = scanJob
         scanJob = null
+        _scanning.value = false
+        job?.cancel()
     }
 
     /**
@@ -151,6 +160,7 @@ class SessionViewModel(private val container: AppContainer) : ViewModel() {
         }
         // iOS 的连接标识是 CoreBluetooth UUID，不能拿 MAC 兜底（Uuid.parse 会失败）
         if (bleId == null && isIosPlatform()) return false
+        stopScan()
         val connectionId = bleId ?: mac
         // 设备变了：旧连接不再有意义，关闭后由下一次操作重新连接
         val newKey = "$connectionId|$mac"
@@ -205,6 +215,14 @@ class SessionViewModel(private val container: AppContainer) : ViewModel() {
     private val _pendingResult = MutableStateFlow<PendingMeasurement?>(null)
     val pendingResult: StateFlow<PendingMeasurement?> = _pendingResult.asStateFlow()
 
+    private val _debugEnabled = MutableStateFlow(false)
+    val debugEnabled: StateFlow<Boolean> = _debugEnabled.asStateFlow()
+
+    fun setDebugEnabled(enabled: Boolean) {
+        _debugEnabled.value = enabled
+        if (!enabled) _frameLog.value = emptyList()
+    }
+
     private val _frameLog = MutableStateFlow<List<String>>(emptyList())
     val frameLog: StateFlow<List<String>> = _frameLog.asStateFlow()
 
@@ -219,22 +237,37 @@ class SessionViewModel(private val container: AppContainer) : ViewModel() {
     private var activeOperationJob: Job? = null
 
     /** Mode 2 日常称重。 */
-    fun startWeighIn(user: UserProfile) = launchOperation { s, mac ->
-        val result = s.measure(user, mac)
-        _pendingResult.value = PendingMeasurement(user.id, result)
+    fun startWeighIn(user: UserProfile) {
+        if (_busy.value || _unitBusy.value || _resetBusy.value) return
+        val current = users.value.firstOrNull { it.id == user.id } ?: return
+        if (!current.isRegisteredOn(device.value?.mac)) {
+            _sessionState.value = SessionState.Failed(SessionError.UserNotRecognised)
+            return
+        }
+        launchOperation { s, mac ->
+            val result = s.measure(current, mac)
+            _pendingResult.value = PendingMeasurement(current.id, result)
+        }
     }
 
-    /** Mode 1 注册/重注册（重注册生成新 HUID，对照 Python --reconfig）。 */
-    fun startRegistration(user: UserProfile) = launchOperation { s, mac ->
-        when (val result = s.pair(user.toDraft(), mac)) {
-            is PairingResult.Success -> {
-                container.userRepository.markRegistered(user.id, result.huid, now())
+    /** 0x31 确认后秤已写入 HUID。用户取消后续测量也必须完成这次短事务。 */
+    fun startRegistration(user: UserProfile) =
+        launchOperation(duringRegistration = true) { s, mac ->
+            val result = s.pair(user.toDraft(), mac) { huid ->
+                try {
+                    withContext(NonCancellable) {
+                        container.userRepository.markRegistered(user.id, huid, now(), mac)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    throw SessionException(SessionError.RegistrationSaveFailed, cause = e)
+                }
+            }
+            if (result is PairingResult.Success) {
                 result.result?.let { m ->
                     container.measurementRepository.insert(m.toMeasurement(user.id, now()))
                 }
-            }
-
-            is PairingResult.Failure -> println("[KScale3] session failed: ${result.error}") // SessionState.Failed 已带原因
         }
     }
 
@@ -281,7 +314,7 @@ class SessionViewModel(private val container: AppContainer) : ViewModel() {
                 container.deviceRepository.updateWeightUnit(device.mac, unit)
             }
         } catch (e: Exception) {
-            println("[KScale3] persist weight unit failed: ${e.message}")
+            println("[KScale3] persist weight unit failed")
         }
     }
 
@@ -306,7 +339,7 @@ class SessionViewModel(private val container: AppContainer) : ViewModel() {
 
     /**
      * 从秤读取当前显示单位（进入设置屏时调用；未配对/忙时忽略）。
-     * 失败只落帧日志，不弹错误条——进屏自动查询不应因秤未开机而打扰用户。
+     * 失败不弹错误条——进屏自动查询不应因秤未开机而打扰用户。
      */
     fun refreshWeightUnit() {
         val device = device.value ?: return
@@ -336,7 +369,9 @@ class SessionViewModel(private val container: AppContainer) : ViewModel() {
             val s = obtainSession(device)
             s.factoryReset(device.mac)
             closeSession()
-            container.deviceRepository.clear()
+            withContext(NonCancellable) {
+                container.deviceRepository.clearAfterFactoryReset(device.mac)
+            }
             true
         } catch (e: SessionException) {
             _resetError.value = e.error
@@ -362,7 +397,6 @@ class SessionViewModel(private val container: AppContainer) : ViewModel() {
                 throw e
             } catch (e: SessionException) {
                 if (reportError) _unitError.value = e.error
-                else println("[KScale3] unit read failed: ${e.message}")
                 _pendingUnit.value = null
                 _unitBusy.value = false
                 return@launch
@@ -373,7 +407,6 @@ class SessionViewModel(private val container: AppContainer) : ViewModel() {
                 block(s)
             } catch (e: SessionException) {
                 if (reportError) _unitError.value = e.error
-                else println("[KScale3] unit read failed: ${e.message}")
             } finally {
                 // 收集是异步的：先同步最后一次 hardwareInfo（单位结果），避免 cancel 时丢掉。
                 // session === s 守卫：换设备/忘记设备已替换会话时，旧会话结果不覆盖新设备信息。
@@ -409,7 +442,7 @@ class SessionViewModel(private val container: AppContainer) : ViewModel() {
                 )
                 _pendingResult.value = null
             } catch (e: Exception) {
-                println("[KScale3] save measurement failed: ${e.message}")
+                println("[KScale3] save measurement failed")
                 _saveError.value = true
             } finally {
                 _saving.value = false
@@ -456,18 +489,22 @@ class SessionViewModel(private val container: AppContainer) : ViewModel() {
         session?.close()
         session = null
         sessionKey = null
-        if (resetInfo) _hardwareInfo.value = HardwareInfo()
+        if (resetInfo) {
+            _hardwareInfo.value = HardwareInfo()
+            _sessionState.value = SessionState.Idle
+        }
     }
 
-    private fun launchOperation(block: suspend (ScaleSession, String) -> Unit) {
+    private fun launchOperation(
+        duringRegistration: Boolean = false,
+        block: suspend (ScaleSession, String) -> Unit,
+    ) {
         if (_busy.value || _unitBusy.value || _resetBusy.value) return
         val device = device.value ?: return // 未配对设备：UI 层禁用入口
         _busy.value = true
         _sessionState.value = SessionState.Idle
         // LAZY：先登记 job 再启动，避免"协程先跑完、字段后赋值"的取消竞态。
         val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
-            // 帧日志进 VM（SettingsScreen 调试屏消费）+ println 落 logcat 便于真机诊断
-            // （日志仅帧 hex——载荷均加密、MAC 不上线）
             // 会话创建放在协程内：iOS 可能要先扫描，失败也不能冒到 UI 线程。
             val s = try {
                 obtainSession(device)
@@ -475,8 +512,7 @@ class SessionViewModel(private val container: AppContainer) : ViewModel() {
                 _busy.value = false
                 throw e
             } catch (e: SessionException) {
-                println("[KScale3] session start failed: ${e.message}")
-                _sessionState.value = SessionState.Failed(e.error)
+                _sessionState.value = SessionState.Failed(e.error, duringRegistration)
                 _busy.value = false
                 return@launch
             }
@@ -485,9 +521,8 @@ class SessionViewModel(private val container: AppContainer) : ViewModel() {
             var cancelled = false
             try {
                 block(s, device.mac)
-            } catch (e: SessionException) {
-                // 失败原因已在 SessionState.Failed；完整信息（拒收原因/步骤）落 logcat 诊断
-                println("[KScale3] session failed: ${e.message}")
+            } catch (_: SessionException) {
+                // 会话已发布具体错误，finally 同步终态。
             } catch (e: CancellationException) {
                 // 用户取消（cancelOperation）：只中止操作，连接保持；UI 回 Idle
                 cancelled = true
@@ -517,10 +552,11 @@ class SessionViewModel(private val container: AppContainer) : ViewModel() {
 
     private fun now(): Instant = kotlin.time.Clock.System.now()
 
-    /** 会话选项：帧日志进 VM（调试屏）+ println 落 logcat（日志仅帧 hex，MAC 不上线）。 */
+    /** 只在用户开启调试时写入内存，持久会话也实时读取开关。 */
     private fun logOptions(): SessionOptions = SessionOptions(onLog = { line ->
-        println("[KScale3] $line")
-        _frameLog.update { (it + line).takeLast(FRAME_LOG_CAPACITY) }
+        if (_debugEnabled.value) {
+            _frameLog.update { (it + line).takeLast(FRAME_LOG_CAPACITY) }
+        }
     })
 
     private companion object {

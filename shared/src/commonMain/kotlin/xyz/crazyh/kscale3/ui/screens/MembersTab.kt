@@ -76,7 +76,7 @@ internal fun MembersTab(
 ) {
     val strings = LocalStrings.current
     var pendingDelete by remember { mutableStateOf<UserProfile?>(null) }
-    val registeredCount = users.count { it.huid != null }
+    val registeredCount = users.count { it.isRegisteredOn(device?.mac) }
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
@@ -163,7 +163,7 @@ internal fun MembersTab(
                         user = user,
                         latest = latestByUser[user.id],
                         busy = busy,
-                        canRegister = device != null,
+                        device = device,
                         onEdit = { onEditMember(user.id) },
                         onRegister = { onRegister(user) },
                         onDelete = { pendingDelete = user },
@@ -214,7 +214,7 @@ private fun MemberCard(
     user: UserProfile,
     latest: Measurement?,
     busy: Boolean,
-    canRegister: Boolean,
+    device: PairedDevice?,
     onEdit: () -> Unit,
     onRegister: () -> Unit,
     onDelete: () -> Unit,
@@ -222,7 +222,7 @@ private fun MemberCard(
     val strings = LocalStrings.current
     val language = LocalAppLanguage.current
     val extra = LocalKScaleExtraColors.current
-    val registered = user.huid != null
+    val registered = user.isRegisteredOn(device?.mac)
 
     KCard(Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp)) {
@@ -299,7 +299,7 @@ private fun MemberCard(
                 if (!registered) {
                     TextButton(
                         onClick = onRegister,
-                        enabled = canRegister && !busy,
+                        enabled = device != null && !busy,
                     ) {
                         Text(strings.usersRegister)
                     }

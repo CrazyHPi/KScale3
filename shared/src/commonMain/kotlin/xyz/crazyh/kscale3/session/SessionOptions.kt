@@ -62,7 +62,7 @@ data class SessionTiming(
  *   乱码帧（MAC 错 → RootKey 错 → BIA 解密乱码的兜底）。
  * @param biaQuietWindow acceptFirstBiaFrame=false 时的静默窗口。
  * @param timeProvider 0x52 时间源（测试注入固定值；默认本地 naive 时间）。
- * @param onLog 帧日志回调（SettingsScreen 调试帧日志屏；日志只含帧 hex——HUID/载荷均加密，MAC 不上线）。
+ * @param onLog 可选的通信诊断回调，仅记录步骤、帧长度与状态，不包含载荷。
  */
 data class SessionOptions(
     val timing: SessionTiming = SessionTiming(),

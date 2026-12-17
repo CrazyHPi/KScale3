@@ -36,5 +36,6 @@ sealed interface SessionState {
     /** Mode 1 成功终态（HUID 已注册；测量结果经 [PairingResult.Success] 返回，可能缺 BIA）。 */
     data class Paired(val huid: String) : SessionState
 
-    data class Failed(val error: SessionError) : SessionState
+    data class Failed(val error: SessionError, val duringRegistration: Boolean = false) :
+        SessionState
 }

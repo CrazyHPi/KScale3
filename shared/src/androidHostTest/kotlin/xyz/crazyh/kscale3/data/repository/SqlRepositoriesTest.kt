@@ -99,7 +99,7 @@ class SqlRepositoriesTest {
         val id = repo.insert(draft)
 
         val registeredAt = Instant.fromEpochMilliseconds(1_700_000_100_000)
-        repo.markRegistered(id, "30033000012345678", registeredAt)
+        repo.markRegistered(id, "30033000012345678", registeredAt, "AA:BB:CC:DD:EE:FF")
 
         val user = repo.byId(id).first()!!
         assertEquals("30033000012345678", user.huid)
@@ -186,6 +186,96 @@ class SqlRepositoriesTest {
 
         repo.delete(id)
         assertEquals(emptyList(), repo.forUser(userId).first())
+    }
+
+    @Test
+    fun lastWeight_tracksHistoryThroughOutOfOrderInsertsAndDeletes() = runTest {
+        val db = createDb()
+        val users = SqlUserRepository(db)
+        val repo = SqlMeasurementRepository(db)
+        val id = users.insert(draft)
+        val later = Instant.fromEpochMilliseconds(t0.toEpochMilliseconds() + 1)
+        val latest = repo.insert(measurement(id, 72.5, later))
+        val older = repo.insert(measurement(id, 70.0, t0))
+        suspend fun assertWeight(expected: Double?) {
+            assertEquals(expected, repo.forUser(id).first().firstOrNull()?.weightKg)
+            assertEquals(expected, users.byId(id).first()!!.lastWeightKg)
+        }
+        assertWeight(72.5)
+        val tie = repo.insert(measurement(id, 73.0, later))
+        assertWeight(73.0)
+        repo.delete(tie)
+        assertWeight(72.5)
+        repo.delete(latest)
+        assertWeight(70.0)
+        repo.delete(older)
+        assertWeight(null)
+    }
+
+    @Test
+    fun forget_keepsRegistration_resetClearsOnlyThatScaleAndPreservesHistory() = runTest {
+        val db = createDb()
+        val users = SqlUserRepository(db)
+        val devices = SqlDeviceRepository(db)
+        val measurements = SqlMeasurementRepository(db)
+        val a = "AA:BB:CC:DD:EE:FF"
+        val b = "11:22:33:44:55:66"
+        val device = PairedDevice(0, a, a, "scale", null, null, lastSeen = t0)
+        devices.save(device)
+        val id = users.insert(draft)
+        val other = users.insert(draft.copy(name = "other"))
+        users.markRegistered(id, "first", t0, "aa-bb-cc-dd-ee-ff")
+        users.markRegistered(other, "second", t0, b)
+        measurements.insert(measurement(id, 70.0, t0))
+
+        devices.clear()
+        assertNull(devices.observe().first())
+        val retained = users.byId(id).first()!!
+        assertTrue(retained.isRegisteredOn(a))
+        assertTrue(!retained.isRegisteredOn(b))
+        assertTrue(!retained.isRegisteredOn(null))
+        devices.save(device.copy(bleId = "new-uuid"))
+        devices.clearAfterFactoryReset("aabbccddeeff")
+        assertNull(devices.observe().first())
+        val cleared = users.byId(id).first()!!
+        assertNull(cleared.huid)
+        assertNull(cleared.registeredAt)
+        assertNull(cleared.registeredMac)
+        assertTrue(users.byId(other).first()!!.isRegisteredOn(b))
+        assertEquals(70.0, measurements.forUser(id).first().single().weightKg)
+    }
+
+    @Test
+    fun migration_v3_linksLegacyRegistrationAndRepairsCachedWeight() = runTest {
+        val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        // Reconstruct the v3 columns used by the migration.
+        driver.execute(
+            null, """
+            CREATE TABLE user_profile (
+                id INTEGER PRIMARY KEY, name TEXT, sex INTEGER, age INTEGER, height_cm INTEGER,
+                goal_weight REAL, huid TEXT UNIQUE, registered_at INTEGER,
+                last_weight_kg REAL, created_at INTEGER
+            )
+        """.trimIndent(), 0
+        )
+        driver.execute(null, "CREATE TABLE paired_device(mac TEXT, last_seen INTEGER)", 0)
+        driver.execute(
+            null, """
+            CREATE TABLE measurement(id INTEGER PRIMARY KEY, user_id INTEGER, measured_at INTEGER, weight_kg REAL)
+        """.trimIndent(), 0
+        )
+        driver.execute(null, "INSERT INTO paired_device VALUES ('aa-bb-cc-dd-ee-ff', 0)", 0)
+        driver.execute(
+            null, """
+            INSERT INTO user_profile VALUES (1, 'member', 1, 30, 175, NULL, 'old', 0, 72.5, 0)
+        """.trimIndent(), 0
+        )
+        driver.execute(null, "INSERT INTO measurement VALUES (1, 1, 0, 70.0)", 0)
+        KScale3Database.Schema.migrate(driver, 3, 4)
+        val user = SqlUserRepository(KScale3Database(driver)).byId(1).first()!!
+        assertTrue(user.isRegisteredOn("AA:BB:CC:DD:EE:FF"))
+        assertEquals("old", user.huid)
+        assertEquals(70.0, user.lastWeightKg)
     }
 
     // ---- device ----
@@ -330,7 +420,7 @@ class SqlRepositoriesTest {
             0,
         )
 
-        assertEquals(3L, KScale3Database.Schema.version)
+        assertEquals(4L, KScale3Database.Schema.version)
         KScale3Database.Schema.migrate(driver, 1, 2)
 
         val repo = SqlDeviceRepository(KScale3Database(driver))

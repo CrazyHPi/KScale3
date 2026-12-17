@@ -48,13 +48,15 @@ class SqlMeasurementRepository(
         )
         val id = db.utilQueries.lastInsertRowId().executeAsOne()
         // 0x31 type=0 的 "上次测量值" 同事务回写 user_profile（也令用户 Flow 失效重发）
-        db.user_profileQueries.updateLastWeight(measurement.weightKg, measurement.userId)
+        db.user_profileQueries.refreshLastWeight(measurement.userId)
         id
     }
 
     override suspend fun delete(id: Long) {
         db.transaction {
+            val userId = queries.byId(id).executeAsOneOrNull()?.user_id ?: return@transaction
             queries.delete(id)
+            db.user_profileQueries.refreshLastWeight(userId)
         }
     }
 }

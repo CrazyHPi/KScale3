@@ -36,6 +36,7 @@ import xyz.crazyh.kscale3.protocol.MacAddress
 import xyz.crazyh.kscale3.protocol.ProtocolConstants
 import xyz.crazyh.kscale3.protocol.ScaleCrypto
 import xyz.crazyh.kscale3.protocol.crypto.secureRandomBytes
+import xyz.crazyh.kscale3.protocol.isValidMacAddress
 import xyz.crazyh.kscale3.protocol.packets.BiaMeasurement
 import xyz.crazyh.kscale3.protocol.packets.TareResponse
 import xyz.crazyh.kscale3.protocol.packets.UserProfilePacket
@@ -83,10 +84,14 @@ class ScaleSessionImpl(
 
     private var closed = false
 
-    override suspend fun pair(user: UserProfileDraft, mac: MacAddress): PairingResult {
+    override suspend fun pair(
+        user: UserProfileDraft,
+        mac: MacAddress,
+        onRegistered: suspend (String) -> Unit,
+    ): PairingResult {
         val huid = HuidGenerator.generate()
         return try {
-            val output = runOperation(mac, Mode.Pairing(user, huid))
+            val output = runOperation(mac, Mode.Pairing(user, huid, onRegistered))
             _state.value = SessionState.Paired(huid)
             PairingResult.Success(huid, output.result)
         } catch (e: SessionException) {
@@ -95,12 +100,18 @@ class ScaleSessionImpl(
     }
 
     override suspend fun measure(user: UserProfile, mac: MacAddress): MeasurementResult {
-        val huid =
-            requireNotNull(user.huid) { "user must be registered on the scale (huid) before measure()" }
+        if (!mac.isValidMacAddress()) failMeasurement(SessionError.MacInvalid)
+        val huid = user.huid?.takeIf { user.isRegisteredOn(mac) }
+            ?: failMeasurement(SessionError.UserNotRecognised)
         val output = runOperation(mac, Mode.Routine(user, huid))
         val result = requireNotNull(output.result)
         _state.value = SessionState.Done(result)
         return result
+    }
+
+    private fun failMeasurement(error: SessionError): Nothing {
+        _state.value = SessionState.Failed(error)
+        throw SessionException(error)
     }
 
     override suspend fun readWeightUnit(mac: MacAddress): WeightUnit =
@@ -177,7 +188,7 @@ class ScaleSessionImpl(
         options.onLog?.invoke("weightUnit query failed (ignored): ${e.error}")
         null
     } catch (e: Exception) {
-        options.onLog?.invoke("weightUnit query failed (ignored): ${e.message}")
+        options.onLog?.invoke("weightUnit query failed (ignored)")
         null
     }
 
@@ -206,7 +217,11 @@ class ScaleSessionImpl(
         /** 0x31 type=0 Estimated Weight: pairing uses 0x2D tare, routine uses last measurement. */
         abstract val fallbackWeightDg: Int
 
-        class Pairing(val draft: UserProfileDraft, override val huid: String) : Mode() {
+        class Pairing(
+            val draft: UserProfileDraft,
+            override val huid: String,
+            val onRegistered: suspend (String) -> Unit,
+        ) : Mode() {
             override val sex: Sex get() = draft.sex
             override val age: Int get() = draft.age
             override val heightCm: Int get() = draft.heightCm
@@ -319,7 +334,10 @@ class ScaleSessionImpl(
                 }
 
                 // hard for both modes up to 0x31 Code 0 (registration/ownership proven)
-                measurementFlow(workKey, mode, profileWeightDg, io) { profileConfirmed = true }
+                measurementFlow(workKey, mode, profileWeightDg, io) {
+                    if (mode is Mode.Pairing) mode.onRegistered(mode.huid)
+                    profileConfirmed = true
+                }
 
                 // BIA tail: Mode 1 failures do not undo the flash registration
                 val result = try {
@@ -348,7 +366,7 @@ class ScaleSessionImpl(
                 options.onLog?.invoke("pairing: disconnected after Code 0; registration kept")
                 return SessionOutput(null)
             }
-            _state.value = SessionState.Failed(e.error)
+            _state.value = SessionState.Failed(e.error, duringRegistration = mode is Mode.Pairing)
             throw e
         }
     }
@@ -428,7 +446,7 @@ class ScaleSessionImpl(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            options.onLog?.invoke("0xD7 capabilities write failed (ignored): ${e.message}")
+            options.onLog?.invoke("0xD7 capabilities write failed (ignored)")
         }
         return workKey
     }
@@ -474,10 +492,7 @@ class ScaleSessionImpl(
                 } catch (e: IllegalArgumentException) {
                     throw SessionException(SessionError.UnexpectedReply("tare"), cause = e)
                 }
-                options.onLog?.invoke(
-                    "[0x2D plain ${plain.size}B] ${plain.toHex()} -> status=${tare.status} " +
-                            "weight=${tare.weightKg}kg",
-                )
+                options.onLog?.invoke("[0x2D] status=${tare.status}")
                 when {
                     (tare.status == 0 || tare.status == 1) && tare.weightKg in 1.0..300.0 ->
                         captured = (tare.weightKg * 100).roundToInt().coerceIn(0, 0xFFFF)
@@ -504,7 +519,7 @@ class ScaleSessionImpl(
         mode: Mode,
         profileWeightDg: Int,
         io: FrameIo,
-        onProfileConfirmed: () -> Unit = {},
+        onProfileConfirmed: suspend () -> Unit,
     ) {
         val timing = options.timing
 
@@ -542,7 +557,7 @@ class ScaleSessionImpl(
         )
         val code =
             statusCode(io.await(GattUuids.USER_PROFILE, "profile", timing.profileFirst), "profile")
-        options.onLog?.invoke("[0x31 type=0 weightDg=$profileWeightDg -> code=$code]")
+        options.onLog?.invoke("[0x31 type=0 -> code=$code]")
         _state.value = SessionState.ProfileResponded(code)
         when (code) {
             0 -> onProfileConfirmed()
@@ -648,22 +663,15 @@ class ScaleSessionImpl(
                                 BiaMeasurement.decode(plain)
                             } catch (e: IllegalArgumentException) {
                                 sawImplausible = true
-                                options.onLog?.invoke(
-                                    "BIA payload ${plain.size}B undecodable (mac wrong?): ${plain.toHex()}",
-                                )
+                                options.onLog?.invoke("BIA payload undecodable")
                                 continue
                             }
                             if (options.rejectImplausibleBia && !bia.isPlausible()) {
                                 sawImplausible = true
-                                options.onLog?.invoke(
-                                    "BIA implausible frame filtered (mac wrong?): ${plain.toHex()}",
-                                )
+                                options.onLog?.invoke("BIA implausible frame filtered")
                                 continue
                             }
-                            options.onLog?.invoke(
-                                "BIA decoded: weight=${bia.weightKg}kg fat=${bia.fatPct}% " +
-                                        "hr=${bia.heartRate} feet=${bia.feet} hands=${bia.hands.size}",
-                            )
+                            options.onLog?.invoke("BIA decoded")
                             if (options.acceptFirstBiaFrame) {
                                 done.complete(bia)
                                 break

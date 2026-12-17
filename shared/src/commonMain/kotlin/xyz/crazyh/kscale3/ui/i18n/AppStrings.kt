@@ -54,6 +54,9 @@ interface AppStrings {
     val errorMissingTare: String
     fun errorTimeout(step: String): String
     val errorDisconnected: String
+    val errorUnsupportedFeature: String
+    val errorWriteFailed: String
+    val errorRegistrationSaveFailed: String
     val errorCrc: String
     val errorMacInvalid: String
     fun errorUnexpectedReply(step: String, code: Int?): String

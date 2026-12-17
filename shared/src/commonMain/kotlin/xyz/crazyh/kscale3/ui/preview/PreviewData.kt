@@ -32,6 +32,7 @@ internal val previewUsers = listOf(
         heightCm = 175,
         goalWeightKg = 68.0,
         huid = "30033000012345678",
+        registeredMac = "C8478C123456",
         registeredAt = Instant.parse("2026-09-01T10:00:00Z"),
         createdAt = Instant.parse("2026-09-01T09:00:00Z"),
         lastWeightKg = 70.2,

@@ -8,7 +8,8 @@ CREATE TABLE user_profile (
     huid TEXT UNIQUE,
     registered_at INTEGER,
     last_weight_kg REAL,
-    created_at INTEGER NOT NULL
+    created_at INTEGER NOT NULL,
+    registered_mac TEXT
 );
 
 selectAll:
@@ -32,13 +33,22 @@ WHERE id = ?;
 
 markRegistered:
 UPDATE user_profile
-SET huid = ?, registered_at = ?
+SET huid = ?, registered_at = ?, registered_mac = ?
 WHERE id = ?;
 
--- 0x31 type=0 的 Estimated Weight（"日常用上次测量值"）；由 measurement 插入同事务回写
-updateLastWeight:
+clearRegistrations:
 UPDATE user_profile
-SET last_weight_kg = ?
+SET huid = NULL, registered_at = NULL, registered_mac = NULL
+WHERE registered_mac = ?;
+
+-- 插入和删除都按历史页的顺序取最新值，空集回填 NULL。
+refreshLastWeight:
+UPDATE user_profile
+SET last_weight_kg = (
+    SELECT weight_kg FROM measurement
+    WHERE user_id = user_profile.id
+    ORDER BY measured_at DESC, id DESC LIMIT 1
+)
 WHERE id = ?;
 
 delete:

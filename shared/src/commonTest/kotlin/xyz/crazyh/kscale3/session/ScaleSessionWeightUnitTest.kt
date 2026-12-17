@@ -20,6 +20,40 @@ class ScaleSessionWeightUnitTest {
         SessionOptions(timeProvider = { TimeSyncPacket(2026, 9, 22, 14, 30, 5, 2) })
 
     @Test
+    fun missingOptionalCharacteristics_neverWriteOrWaitForReply() = runTest {
+        val scale = TestScale()
+        val missing = setOf(
+            GattUuids.WEIGHT_UNIT_QUERY,
+            GattUuids.WEIGHT_UNIT_SET,
+            GattUuids.FACTORY_RESET,
+        )
+        scale.peripheral.missingCharacteristics = missing
+        val session = ScaleSessionImpl(scale.peripheral, options())
+        val first = async { runCatching { session.setWeightUnit(WeightUnit.Lb, TEST_MAC) } }
+        scale.handshake(autoQueryUnit = false)
+        val set = assertIs<SessionException>(first.await().exceptionOrNull())
+        val read = assertFailsWith<SessionException> { session.readWeightUnit(TEST_MAC) }
+        val reset = assertFailsWith<SessionException> { session.factoryReset(TEST_MAC) }
+        for (e in listOf(set, read, reset)) assertEquals(SessionError.UnsupportedFeature, e.error)
+        assertEquals(0, scale.peripheral.attempts.count { it.uuid in missing })
+    }
+
+    @Test
+    fun platformWriteFailure_becomesSessionError() = runTest {
+        val scale = TestScale()
+        scale.peripheral.onWrite = {
+            if (it.uuid == GattUuids.WEIGHT_UNIT_SET) IllegalStateException("GATT write failed")
+            else null
+        }
+        val session = ScaleSessionImpl(scale.peripheral, options())
+        val first = async { runCatching { session.setWeightUnit(WeightUnit.Lb, TEST_MAC) } }
+        scale.handshake(autoQueryUnit = false)
+        val error = assertIs<SessionException>(first.await().exceptionOrNull())
+        assertEquals(SessionError.WriteFailed, error.error)
+        assertEquals(SessionState.Idle, session.state.value)
+    }
+
+    @Test
     fun setWeightUnit_writesGoldenFrameAndWaitsStatus0() = runTest {
         val scale = TestScale()
         val session = ScaleSessionImpl(scale.peripheral, options())

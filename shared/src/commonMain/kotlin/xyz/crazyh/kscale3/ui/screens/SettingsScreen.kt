@@ -89,6 +89,7 @@ fun SettingsScreen(
     val users by vm.users.collectAsState()
     val info by vm.hardwareInfo.collectAsState()
     val log by vm.frameLog.collectAsState()
+    val debugEnabled by vm.debugEnabled.collectAsState()
     val busy by vm.busyOrUnit.collectAsState()
     val weightUnit by vm.weightUnit.collectAsState()
     val unitBusy by vm.unitBusy.collectAsState()
@@ -105,6 +106,8 @@ fun SettingsScreen(
         users = users,
         info = info,
         log = log,
+        showDebugInfo = debugEnabled,
+        onSetDebugInfo = vm::setDebugEnabled,
         busy = busy,
         weightUnit = weightUnit,
         unitBusy = unitBusy,
@@ -136,6 +139,8 @@ private fun SettingsContent(
     users: List<UserProfile>,
     info: HardwareInfo,
     log: List<String>,
+    showDebugInfo: Boolean,
+    onSetDebugInfo: (Boolean) -> Unit,
     busy: Boolean,
     weightUnit: WeightUnit?,
     unitBusy: Boolean,
@@ -152,14 +157,13 @@ private fun SettingsContent(
 ) {
     val strings = LocalStrings.current
     val extra = LocalKScaleExtraColors.current
-    var showDebugInfo by remember { mutableStateOf(false) }
     var confirmForget by remember { mutableStateOf(false) }
     var confirmFactoryReset by remember { mutableStateOf(false) }
     var showUnitPicker by remember { mutableStateOf(false) }
     var showLanguagePicker by remember { mutableStateOf(false) }
     var showFrameLog by remember { mutableStateOf(false) }
 
-    val registered = users.filter { it.huid != null }
+    val registered = users.filter { it.isRegisteredOn(device?.mac) }
     val firstHuid = registered.firstOrNull()?.huid
 
     Column(
@@ -317,7 +321,7 @@ private fun SettingsContent(
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.weight(1f),
                 )
-                Switch(checked = showDebugInfo, onCheckedChange = { showDebugInfo = it })
+                Switch(checked = showDebugInfo, onCheckedChange = onSetDebugInfo)
             }
             HorizontalDivider(
                 Modifier.padding(start = 54.dp),
@@ -532,6 +536,8 @@ private fun SettingsScreenPreview() {
                 device = previewDevice,
                 users = previewUsers,
                 info = previewHardwareInfo,
+                showDebugInfo = false,
+                onSetDebugInfo = {},
                 log = listOf(
                     "TX 0x21 AUTH_REQ",
                     "RX 0x21 randA",

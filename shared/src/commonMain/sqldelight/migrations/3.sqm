@@ -1,0 +1,16 @@
+-- 旧版只保存一台秤。没有设备时无法确定 HUID 归属，保留档案并要求重新注册。
+ALTER TABLE user_profile ADD COLUMN registered_mac TEXT;
+UPDATE user_profile
+SET registered_mac = (
+    SELECT upper(replace(replace(mac, ':', ''), '-', ''))
+    FROM paired_device ORDER BY last_seen DESC LIMIT 1
+)
+WHERE huid IS NOT NULL;
+
+-- 修复旧版删除测量后可能残留的体重。
+UPDATE user_profile
+SET last_weight_kg = (
+    SELECT weight_kg FROM measurement
+    WHERE user_id = user_profile.id
+    ORDER BY measured_at DESC, id DESC LIMIT 1
+);

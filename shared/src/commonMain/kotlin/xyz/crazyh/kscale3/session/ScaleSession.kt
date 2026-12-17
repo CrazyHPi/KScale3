@@ -29,13 +29,18 @@ interface ScaleSession {
      * 注册成功后 BIA 尾段失败仍算成功（HUID 已写入），此时 [PairingResult.Success.result] 为 null
      * ——与参考实现"配对即保存配置"一致。
      *
+     * @param onRegistered 收到 0x31 Code 0 后立即调用一次，在后续可取消的测量之前保存 HUID。
      * @param mac 真实物理 MAC（RootKey 输入，见 [xyz.crazyh.kscale3.protocol.ScaleCrypto.deriveRootKey]）。
      */
-    suspend fun pair(user: UserProfileDraft, mac: MacAddress): PairingResult
+    suspend fun pair(
+        user: UserProfileDraft,
+        mac: MacAddress,
+        onRegistered: suspend (huid: String) -> Unit = {},
+    ): PairingResult
 
     /**
      * Mode 2：日常称重（0x31 识别 → … → 0x97 BIA → 0x31 提交）。
-     * 要求 [UserProfile.huid] 已注册，否则抛 [IllegalArgumentException]；
+     * 要求 [UserProfile] 已在目标秤上注册，否则返回 [SessionError.UserNotRecognised]。
      * 会话失败抛 [SessionException]（[SessionException.error] 即 [SessionState.Failed] 的原因）。
      *
      * @param mac 真实物理 MAC（RootKey 输入）。

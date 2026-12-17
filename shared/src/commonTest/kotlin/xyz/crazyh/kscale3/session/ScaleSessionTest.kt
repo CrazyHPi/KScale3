@@ -26,6 +26,7 @@ class ScaleSessionTest {
         heightCm = 175,
         goalWeightKg = null,
         huid = "30033000012345678",
+        registeredMac = TEST_MAC,
         registeredAt = Instant.fromEpochMilliseconds(0),
         createdAt = Instant.fromEpochMilliseconds(0),
         lastWeightKg = 62.34,
@@ -329,16 +330,26 @@ class ScaleSessionTest {
     }
 
     @Test
+    fun measure_rejectsRegistrationFromAnotherDeviceBeforeConnecting() = runTest {
+        val scale = TestScale()
+        val session = ScaleSessionImpl(scale.peripheral, options())
+        val error = assertFailsWith<SessionException> {
+            session.measure(user, "11:22:33:44:55:66")
+        }
+        assertEquals(SessionError.UserNotRecognised, error.error)
+        assertEquals(0, scale.peripheral.connectCount)
+    }
+
+    @Test
     fun measure_requiresRegisteredUser() = runTest {
         val scale = TestScale()
         val session = ScaleSessionImpl(scale.peripheral, options())
-        var thrown: Throwable? = null
-        try {
+        val error = assertFailsWith<SessionException> {
             session.measure(user.copy(huid = null), TEST_MAC)
-        } catch (t: Throwable) {
-            thrown = t
         }
-        assertIs<IllegalArgumentException>(thrown)
+        assertEquals(SessionError.UserNotRecognised, error.error)
+        assertEquals(SessionState.Failed(error.error), session.state.value)
+        assertEquals(0, scale.peripheral.connectCount)
     }
 }
 

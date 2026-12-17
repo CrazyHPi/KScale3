@@ -25,9 +25,16 @@ import xyz.crazyh.kscale3.session.SessionOptions
  * 手写构造注入容器（PLAN 架构决策：不上 Koin）。
  * 平台入口负责构造：Android `AppContainer(DriverFactory(context))`、iOS `AppContainer(DriverFactory())`。
  */
-class AppContainer(private val driverFactory: DriverFactory) {
+class AppContainer internal constructor(
+    databaseFactory: () -> KScale3Database,
+    private val scannerFactory: () -> BleScanner = { KableBleScanner(Scanner { }) },
+    private val peripheralFactory: suspend (String) -> BlePeripheral = {
+        KableBlePeripheral(createKablePeripheral(it))
+    },
+) {
+    constructor(driverFactory: DriverFactory) : this({ createDatabase(driverFactory) })
 
-    private val database: KScale3Database by lazy { createDatabase(driverFactory) }
+    private val database by lazy(databaseFactory)
 
     val userRepository: UserRepository by lazy { SqlUserRepository(database) }
 
@@ -38,16 +45,16 @@ class AppContainer(private val driverFactory: DriverFactory) {
     val appSettingsRepository: AppSettingsRepository by lazy { SqlAppSettingsRepository(database) }
 
     /** 扫描（疑似秤置顶由 UI 层排序，不按名称过滤）。 */
-    fun createBleScanner(): BleScanner = KableBleScanner(Scanner { })
+    fun createBleScanner(): BleScanner = scannerFactory()
 
     /**
      * 按标识建外设（Android=物理 MAC，iOS=CoreBluetooth UUID）。
      * suspend：iOS 在 CoreBluetooth 尚未缓存该 UUID 时需要先扫描（见 [createKablePeripheral]）。
      */
     suspend fun createBlePeripheral(identifier: String): BlePeripheral =
-        KableBlePeripheral(createKablePeripheral(identifier))
+        peripheralFactory(identifier)
 
-    /** 每次称重/配对新建会话。 */
+    /** 同一台秤的操作共享持久会话。 */
     fun createScaleSession(
         peripheral: BlePeripheral,
         options: SessionOptions = SessionOptions()

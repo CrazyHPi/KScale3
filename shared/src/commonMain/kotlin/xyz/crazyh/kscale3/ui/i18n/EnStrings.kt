@@ -54,6 +54,10 @@ object EnStrings : AppStrings {
     override fun errorTimeout(step: String): String =
         "Timed out waiting for $step — move closer to the scale and try again"
 
+    override val errorUnsupportedFeature: String = "This scale does not support this feature."
+    override val errorWriteFailed: String = "Bluetooth write failed. Please try again."
+    override val errorRegistrationSaveFailed: String =
+        "The scale accepted registration, but saving it locally failed. Please register again."
     override val errorDisconnected: String =
         "Connection lost — move closer to the scale and try again"
 
@@ -211,7 +215,7 @@ object EnStrings : AppStrings {
     override val settingsFactoryReset: String = "Restore scale factory settings"
     override val settingsLanguage: String = "Language"
     override val settingsDebugMode: String = "Debug mode"
-    override val settingsLogFramesOnly: String = "Log: frames only (hex)"
+    override val settingsLogFramesOnly: String = "Log communication steps and frame lengths only"
     override val settingsLogEmpty: String = "(none — start a weigh-in/registration to see frames)"
     override val settingsForgetDeviceTitle: String = "Delete the scale?"
     override val settingsForgetDeviceMessage: String =

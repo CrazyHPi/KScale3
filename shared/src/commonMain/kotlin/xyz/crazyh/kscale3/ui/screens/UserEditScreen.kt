@@ -15,7 +15,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,7 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import xyz.crazyh.kscale3.di.AppContainer
 import xyz.crazyh.kscale3.domain.Sex
@@ -55,19 +53,17 @@ fun UserEditScreen(
     onBack: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    var loaded by remember { mutableStateOf<UserProfile?>(null) }
+    val users by vm.users.collectAsState()
+    val device by vm.device.collectAsState()
+    val loaded = users.firstOrNull { it.id == userId }
+    if (userId != null && loaded == null) return
     val sessionState by vm.sessionState.collectAsState()
     val busy by vm.busy.collectAsState()
-
-    LaunchedEffect(userId) {
-        if (userId != null) {
-            container.userRepository.byId(userId).first()?.let { loaded = it }
-        }
-    }
 
     UserEditContent(
         isNew = userId == null,
         loaded = loaded,
+        deviceMac = device?.mac,
         busy = busy,
         sessionState = sessionState,
         onSave = { draft ->
@@ -100,6 +96,7 @@ fun UserEditScreen(
 private fun UserEditContent(
     isNew: Boolean,
     loaded: UserProfile?,
+    deviceMac: String? = null,
     busy: Boolean,
     sessionState: SessionState,
     onSave: (UserProfileDraft) -> Unit,
@@ -107,11 +104,11 @@ private fun UserEditContent(
     onBack: () -> Unit,
     onCancelSession: () -> Unit,
 ) {
-    var name by remember(loaded) { mutableStateOf(loaded?.name ?: "") }
-    var male by remember(loaded) { mutableStateOf(loaded?.sex != Sex.Female) }
-    var age by remember(loaded) { mutableStateOf(loaded?.age?.toString() ?: "30") }
-    var height by remember(loaded) { mutableStateOf(loaded?.heightCm?.toString() ?: "170") }
-    var goal by remember(loaded) { mutableStateOf(loaded?.goalWeightKg?.rounded(1) ?: "") }
+    var name by remember(loaded?.id) { mutableStateOf(loaded?.name ?: "") }
+    var male by remember(loaded?.id) { mutableStateOf(loaded?.sex != Sex.Female) }
+    var age by remember(loaded?.id) { mutableStateOf(loaded?.age?.toString() ?: "30") }
+    var height by remember(loaded?.id) { mutableStateOf(loaded?.heightCm?.toString() ?: "170") }
+    var goal by remember(loaded?.id) { mutableStateOf(loaded?.goalWeightKg?.rounded(1) ?: "") }
     var error by remember { mutableStateOf<EditError?>(null) }
     val strings = LocalStrings.current
 
@@ -204,7 +201,7 @@ private fun UserEditContent(
                 modifier = Modifier.padding(top = 8.dp)
             )
         }
-        loaded?.huid?.let {
+        loaded?.takeIf { it.isRegisteredOn(deviceMac) }?.huid?.let {
             Text(strings.editHuidLine(maskHuid(it)), style = MaterialTheme.typography.bodySmall)
         }
 
@@ -215,14 +212,14 @@ private fun UserEditContent(
         ) {
             Text(strings.commonSave)
         }
-        if (!isNew && loaded != null) {
+        if (!isNew && loaded != null && deviceMac != null) {
             Button(
                 onClick = onRegister,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 enabled = !busy,
             ) {
                 Text(
-                    if (loaded.huid != null) strings.editReRegisterNewHuid
+                    if (loaded.isRegisteredOn(deviceMac)) strings.editReRegisterNewHuid
                     else strings.editRegisterMode1
                 )
             }
@@ -246,6 +243,7 @@ private fun UserEditScreenPreview() {
         UserEditContent(
             isNew = false,
             loaded = previewUsers.first(),
+            deviceMac = previewUsers.first().registeredMac,
             busy = false,
             sessionState = SessionState.Idle,
             onSave = {},
