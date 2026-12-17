@@ -214,7 +214,7 @@ interface AppStrings {
     // ---- 档案 · 称重历史 ----
     val historyLatest: String
     val historyComparedLast: String
-    val historyRestingHeartRate: String
+    val currentHeartRate: String
     val historyMetricWeight: String
     val historyMetricFat: String
     val historyFatTrend: String
@@ -319,4 +319,77 @@ interface AppStrings {
     val settingsRegisteredHuid: String
     val settingsViewFrameLog: String
     val settingsFrameLogTitle: String
+
+    val scanPrepare: String
+    val scanFind: String
+    val scanConfirm: String
+    val scanWelcome: String
+    val scanWake: String
+    val scanAllowed: String
+    val scanChoose: String
+    val scanCheckLabel: String
+    val scanNoResults: String
+    val scanCheckBluetooth: String
+    val scanFailedTitle: String
+    val scanShowAll: String
+    val scanManual: String
+    val scanUnknownMac: String
+    val scanConfirmDevice: String
+    val scanSelected: String
+    val scanFinish: String
+    val scanDone: String
+    val scanDoneHint: String
+    val scanContinue: String
+    val scanSavedHint: String
+    val scanOther: String
+    val scanRescan: String
+    val scanDebug: String
+    val weighReady: String
+    val weighReadyHint: String
+    val weighManage: String
+    val weighConnectHint: String
+    val weighKeepConnected: String
+    val weighFirst: String
+    val weighFirstHint: String
+    val weighRegisterFirst: String
+    val weighRegisterHint: String
+    val weighMismatch: String
+    val weighDisconnected: String
+    val weighReconnect: String
+    val weighCheck: String
+    val weighVerify: String
+    val weighLocked: String
+    val editSex: String
+    val editHeightShort: String
+    val editGoalShort: String
+    val editYears: String
+    val editSaveProfile: String
+    val editSaveChange: String
+    val editSaveRegister: String
+    val editSaveReRegister: String
+    val editSaveHint: String
+    val editSyncHint: String
+    val registerContinue: String
+    val registerLater: String
+    val registerTitle: String
+    val registerEnd: String
+    val registerRemaining: String
+    val registerCancel: String
+    val registerFailed: String
+    val saveProblem: String
+    val statusLow: String
+    val noReading: String
+    val missingHint: String
+    val percentagePoints: String
+    val keepResult: String
+    fun weighFor(name: String): String
+    fun registerFor(name: String): String
+    fun reRegisterFor(name: String): String
+    fun saveFor(name: String): String
+    fun retryFor(name: String): String
+    fun profileSaved(name: String): String
+    fun registerOn(name: String): String
+    fun registerVerify(name: String): String
+    fun registeredOn(name: String): String
+    fun heartDifference(value: Int): String
 }

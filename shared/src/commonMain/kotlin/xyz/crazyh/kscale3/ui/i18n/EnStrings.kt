@@ -93,7 +93,7 @@ object EnStrings : AppStrings {
     override fun deviceTime(deviceTs: String): String = "Device time: $deviceTs"
 
     // ---- Device scan / pairing ----
-    override val scanTitle: String = "Device scan & pairing"
+    override val scanTitle: String = "Add a scale"
     override val scanSavedDevice: String = "Saved device"
     override val scanUseSavedDevice: String = "Use saved device"
     override val scanPermissionRequired: String =
@@ -106,9 +106,9 @@ object EnStrings : AppStrings {
         "MAC (leave blank to use scanned address; can override)"
 
     override val scanChooseSection: String = "Scan / select device"
-    override val scanScanning: String = "Scanning…"
-    override val scanStart: String = "Start scan"
-    override val scanStop: String = "Stop"
+    override val scanScanning: String = "Searching for scales…"
+    override val scanStart: String = "Find nearby scales"
+    override val scanStop: String = "Stop search"
     override fun scanBroadcastCount(count: Int): String = "$count advertisements received"
     override val scanBroadcastWakeHint: String =
         " — if it stays 0: step on the scale to wake it (it does not advertise while idle), and make sure Bluetooth is on"
@@ -245,12 +245,12 @@ object EnStrings : AppStrings {
     override val profileAddMember: String = "Add member"
     override val profileNoDeviceBanner: String = "No scale paired yet. Pair one to start weighing."
     override val profileGoPair: String = "Pair"
-    override val statusHigh: String = "High"
+    override val statusHigh: String = "Above range"
     override val statusNormal: String = "Normal"
 
     override val historyLatest: String = "Latest measurement"
     override val historyComparedLast: String = "vs. last"
-    override val historyRestingHeartRate: String = "Resting heart rate"
+    override val currentHeartRate: String = "Heart rate"
     override val historyMetricWeight: String = "Weight"
     override val historyMetricFat: String = "Body fat"
     override val historyFatTrend: String = "Body fat trend"
@@ -265,7 +265,7 @@ object EnStrings : AppStrings {
     override val historyNoMembers: String = "No members yet"
     override val historyAddMemberAction: String = "Add member"
     override fun historyHealthyRange(minPct: Int, maxPct: Int): String =
-        "Healthy $minPct–$maxPct%"
+        "Reference $minPct–$maxPct%"
 
     override fun historyFatStatusLine(status: String, minPct: Int, maxPct: Int): String =
         "$status · healthy $minPct–$maxPct%"
@@ -292,8 +292,7 @@ object EnStrings : AppStrings {
     override fun membersDeleteTitle(name: String): String = "Delete member “$name”?"
     override val membersDeleteMessage: String =
         "This also deletes this member's weigh-in history. This cannot be undone."
-    override val membersEmpty: String =
-        "No members yet. Tap “Add member” in the bottom-right corner to create one."
+    override val membersEmpty: String = "Each member has a separate profile and history"
 
     override val weighDevicePaired: String = "Paired"
     override val weighDeviceUnpaired: String = "Not paired"
@@ -312,7 +311,7 @@ object EnStrings : AppStrings {
     override val weighStateAwaitingTare: String = "Step on for verification"
     override val weighStateSyncing: String = "Syncing profile…"
     override val weighStateMeasuring: String = "Measuring…"
-    override val weighStateSaving: String = "Saving…"
+    override val weighStateSaving: String = "Getting your results…"
     override val weighStateFailed: String = "Weigh-in not completed"
     override val weighStatePaired: String = "Registration successful"
     override val weighNoMembers: String = "No members yet. Add one first."
@@ -328,13 +327,13 @@ object EnStrings : AppStrings {
     override val resultDiscardTitle: String = "Discard this result?"
     override val resultDiscardMessage: String =
         "This measurement has not been saved. Discarding it cannot be undone."
-    override val resultSaveFailed: String = "Save failed. Please retry."
+    override val resultSaveFailed: String = "Save failed. Your result is still available here."
 
     override val detailTitle: String = "Measurement details"
     override val detailThisWeight: String = "This weigh-in"
     override fun detailComparedLast(delta: String): String = "vs. last $delta"
     override fun detailGoalLine(goalKg: String, diffKg: String): String =
-        "Goal $goalKg · $diffKg to go"
+        "Goal $goalKg · Difference $diffKg"
 
     override fun detailGoalExceededLine(goalKg: String, extraKg: String): String =
         "Goal $goalKg · $extraKg over"
@@ -374,4 +373,82 @@ object EnStrings : AppStrings {
     override val settingsRegisteredHuid: String = "Registered HUID"
     override val settingsViewFrameLog: String = "View frame log"
     override val settingsFrameLogTitle: String = "Frame log"
+
+    override val scanPrepare: String = "Prepare"
+    override val scanFind: String = "Search"
+    override val scanConfirm: String = "Confirm"
+    override val scanWelcome: String = "Find your scale"
+    override val scanWake: String =
+        "Turn on Bluetooth and step lightly on the scale to wake it. Keep your phone nearby."
+    override val scanAllowed: String = "Bluetooth permission granted"
+    override val scanChoose: String = "Choose your scale"
+    override val scanCheckLabel: String = "Check the MAC address on the scale label."
+    override val scanNoResults: String = "No scales found"
+    override val scanCheckBluetooth: String = "Check Bluetooth and nearby device permissions."
+    override val scanFailedTitle: String = "Unable to search"
+    override val scanShowAll: String = "Show all devices"
+    override val scanManual: String = "Add manually"
+    override val scanUnknownMac: String = "Address unavailable. Check the scale label."
+    override val scanConfirmDevice: String = "Confirm device"
+    override val scanSelected: String = "Confirm selection"
+    override val scanFinish: String = "Save device"
+    override val scanDone: String = "Device saved"
+    override val scanDoneHint: String =
+        "Next, add your first member and register them on the scale."
+    override val scanContinue: String = "Add a member"
+    override val scanSavedHint: String =
+        "Existing registrations work with the same scale. Register members again if you switch scales."
+    override val scanOther: String = "Find another device"
+    override val scanRescan: String = "Search again"
+    override val scanDebug: String = "Scan diagnostics"
+    override val weighReady: String = "Ready to weigh"
+    override val weighReadyHint: String =
+        "Confirm the member and start. Wait for the prompt to step on."
+    override val weighManage: String = "Manage members"
+    override val weighConnectHint: String = "Stay near the scale with Bluetooth on"
+    override val weighKeepConnected: String = "Keep Bluetooth connected"
+    override val weighFirst: String = "Add your first member"
+    override val weighFirstHint: String = "Create a profile to keep each member’s records separate"
+    override val weighRegisterFirst: String = "Register on the scale first"
+    override val weighRegisterHint: String = "You can weigh in once registered"
+    override val weighMismatch: String = "Member not recognized"
+    override val weighDisconnected: String = "Scale disconnected"
+    override val weighReconnect: String = "Reconnect and weigh"
+    override val weighCheck: String = "Check device"
+    override val weighVerify: String = "Select a member"
+    override val weighLocked: String = "Weighing"
+    override val editSex: String = "Sex"
+    override val editHeightShort: String = "Height"
+    override val editGoalShort: String = "Goal weight (optional)"
+    override val editYears: String = "yr"
+    override val editSaveProfile: String = "Save profile"
+    override val editSaveChange: String = "Save changes"
+    override val editSaveRegister: String = "Save and register"
+    override val editSaveReRegister: String = "Save and re-register"
+    override val editSaveHint: String =
+        "After saving, register on the scale. The member must step on for verification."
+    override val editSyncHint: String = "Changes will be saved before re-registration."
+    override val registerContinue: String = "Register now"
+    override val registerLater: String = "Maybe later"
+    override val registerTitle: String = "Member profile"
+    override val registerEnd: String = "End measurement"
+    override val registerRemaining: String = "Registered. You can continue measuring body fat."
+    override val registerCancel: String = "Cancel registration"
+    override val registerFailed: String = "Registration incomplete"
+    override val saveProblem: String = "Failed to save. Please retry."
+    override val statusLow: String = "Below range"
+    override val noReading: String = "No reading"
+    override val missingHint: String = "Try again later"
+    override val percentagePoints: String = "pp"
+    override val keepResult: String = "Keep result"
+    override fun weighFor(name: String): String = "Weigh $name"
+    override fun registerFor(name: String): String = "Register $name"
+    override fun reRegisterFor(name: String): String = "Re-register $name"
+    override fun saveFor(name: String): String = "Save to $name’s profile"
+    override fun retryFor(name: String): String = "Retry saving to $name’s profile"
+    override fun profileSaved(name: String): String = "Profile saved for $name"
+    override fun registerOn(name: String): String = "Register on $name to weigh in"
+    override fun registerVerify(name: String): String = "Ask $name to step on for verification"
+    override fun registeredOn(name: String): String = "Registered on $name"
+    override fun heartDifference(value: Int): String = "Difference from last time: $value bpm"
 }

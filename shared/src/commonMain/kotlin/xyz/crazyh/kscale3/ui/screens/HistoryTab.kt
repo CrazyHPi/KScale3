@@ -2,32 +2,38 @@ package xyz.crazyh.kscale3.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.MonitorWeight
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -47,9 +53,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import xyz.crazyh.kscale3.domain.Measurement
 import xyz.crazyh.kscale3.domain.PairedDevice
 import xyz.crazyh.kscale3.domain.Sex
@@ -57,21 +65,17 @@ import xyz.crazyh.kscale3.domain.UserProfile
 import xyz.crazyh.kscale3.ui.components.EmptyState
 import xyz.crazyh.kscale3.ui.components.InitialAvatar
 import xyz.crazyh.kscale3.ui.components.KCard
-import xyz.crazyh.kscale3.ui.components.StatusPill
 import xyz.crazyh.kscale3.ui.components.TrendChart
 import xyz.crazyh.kscale3.ui.components.rounded
 import xyz.crazyh.kscale3.ui.components.toTrendPoints
 import xyz.crazyh.kscale3.ui.i18n.LocalAppLanguage
 import xyz.crazyh.kscale3.ui.i18n.LocalStrings
 import xyz.crazyh.kscale3.ui.i18n.formatDateShort
-import xyz.crazyh.kscale3.ui.i18n.formatMonthDay
 import xyz.crazyh.kscale3.ui.i18n.formatTime
 import xyz.crazyh.kscale3.ui.preview.previewDevice
 import xyz.crazyh.kscale3.ui.preview.previewMeasurements
 import xyz.crazyh.kscale3.ui.preview.previewUsers
 import xyz.crazyh.kscale3.ui.theme.KScaleTheme
-import xyz.crazyh.kscale3.ui.theme.LocalKScaleExtraColors
-import kotlin.math.abs
 
 private enum class TrendMetric { Weight, Fat }
 
@@ -108,7 +112,7 @@ internal fun HistoryTab(
             body = strings.membersEmpty,
             actionLabel = strings.historyAddMemberAction,
             onAction = onAddMember,
-            icon = Icons.Outlined.MonitorWeight,
+            icon = Icons.Filled.PersonAdd,
             modifier = Modifier.fillMaxSize(),
         )
         return
@@ -116,7 +120,7 @@ internal fun HistoryTab(
 
     var metricIndex by rememberSaveable { mutableIntStateOf(0) }
     var rangeIndex by rememberSaveable { mutableIntStateOf(0) }
-    var showAllRecords by rememberSaveable { mutableStateOf(false) }
+    var showAllRecords by rememberSaveable(selectedUser.id) { mutableStateOf(false) }
 
     val metric = TrendMetric.entries[metricIndex.coerceIn(0, TrendMetric.entries.lastIndex)]
     val range = TrendRange.entries[rangeIndex.coerceIn(0, TrendRange.entries.lastIndex)]
@@ -138,7 +142,7 @@ internal fun HistoryTab(
         chartPoints.last().value - chartPoints.first().value
     } else null
     val unit = if (metric == TrendMetric.Weight) "kg" else "%"
-    val decimals = if (metric == TrendMetric.Weight) 1 else 1
+    val decimals = 1
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -206,7 +210,7 @@ internal fun HistoryTab(
 
             item(key = "records-header") {
                 Row(
-                    Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 4.dp),
+                    Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -285,29 +289,21 @@ private fun MemberFilterChip(
     onClick: () -> Unit,
 ) {
     Surface(
+        selected = selected,
         onClick = onClick,
         shape = CircleShape,
         color = if (selected) MaterialTheme.colorScheme.secondaryContainer
         else MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = if (selected) null else BorderStroke(
+        border = BorderStroke(
             1.dp,
-            MaterialTheme.colorScheme.outlineVariant
+            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
         ),
     ) {
         Row(
-            Modifier.padding(start = 5.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+            Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (selected) {
-                Icon(
-                    Icons.Filled.Check,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.padding(start = 2.dp).size(14.dp),
-                )
-                Spacer(Modifier.width(2.dp))
-            }
-            InitialAvatar(user.name, size = 22.dp)
+            InitialAvatar(user.name, size = 24.dp)
             Spacer(Modifier.width(6.dp))
             Text(
                 user.name,
@@ -327,80 +323,58 @@ private fun HistoryHero(
 ) {
     val strings = LocalStrings.current
     val language = LocalAppLanguage.current
-    val extra = LocalKScaleExtraColors.current
-    val (fatMin, fatMax) = healthyFatRange(user.sex)
-    val fatHigh = latest.fatPct > fatMax
-    val hrNormal = latest.heartRate in 60..100
-    val delta = previous?.let { latest.weightKg - it.weightKg }
-
+    val colors = MaterialTheme.colorScheme
+    val fat = fatStatus(latest.fatPct, user.sex)
+    val heart = heartStatus(latest.heartRate)
     Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(
                 strings.historyLatest,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurfaceVariant
             )
             Text(
-                "${formatMonthDay(latest.measuredAt, language)} · ${formatTime(latest.measuredAt)}",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                "${
+                    formatDateShort(
+                        latest.measuredAt,
+                        language
+                    )
+                } · ${formatTime(latest.measuredAt)}",
+                style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant
             )
         }
-
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(
-                latest.weightKg.rounded(1),
-                style = MaterialTheme.typography.displayLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                "kg",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 6.dp, bottom = 10.dp),
-            )
-            Spacer(Modifier.weight(1f))
-            if (delta != null) {
-                DeltaPill(delta = delta)
-                Spacer(Modifier.width(6.dp))
+        FlowRow(
+            Modifier.fillMaxWidth().padding(vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            itemVerticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(latest.weightKg.rounded(1), style = MaterialTheme.typography.displayLarge)
                 Text(
-                    strings.historyComparedLast,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 6.dp),
+                    "kg",
+                    Modifier.padding(start = 6.dp, bottom = 8.dp),
+                    style = MaterialTheme.typography.titleLarge
                 )
             }
-        }
-
-        HorizontalDivider(
-            Modifier.padding(top = 12.dp, bottom = 14.dp),
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-        )
-
-        Row {
-            HeroMetric(
-                modifier = Modifier.weight(1f),
-                label = strings.metricFatPct,
-                value = "${latest.fatPct.rounded(1)}%",
-                status = if (fatHigh) strings.statusHigh else strings.statusNormal,
-                statusColor = if (fatHigh) extra.amber else extra.success,
-                statusContainer = if (fatHigh) extra.amberContainer else extra.successContainer,
-                sublabel = strings.historyHealthyRange(fatMin, fatMax),
-                icon = Icons.Filled.WaterDrop,
-                iconTint = MaterialTheme.colorScheme.tertiary,
+            if (previous != null) Text(
+                strings.detailComparedLast(measurementChange(latest.weightKg - previous.weightKg)),
+                style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant
             )
-            Spacer(Modifier.width(16.dp))
+        }
+        HorizontalDivider(
+            Modifier.padding(vertical = 10.dp),
+            color = colors.outlineVariant.copy(alpha = .6f)
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             HeroMetric(
-                modifier = Modifier.weight(1f),
-                label = strings.metricHeartRate,
-                value = "${latest.heartRate} bpm",
-                status = if (hrNormal) strings.statusNormal else strings.statusHigh,
-                statusColor = if (hrNormal) extra.success else extra.amber,
-                statusContainer = if (hrNormal) extra.successContainer else extra.amberContainer,
-                sublabel = strings.historyRestingHeartRate,
-                icon = Icons.Filled.Favorite,
-                iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
+                Modifier.weight(1f), strings.metricFatPct,
+                if (fat == ReadingStatus.Missing) strings.noReading else "${latest.fatPct.rounded(1)}%",
+                fat.label(strings), Icons.Filled.WaterDrop, colors.tertiary
+            )
+            HeroMetric(
+                Modifier.weight(1f), strings.currentHeartRate,
+                if (heart == ReadingStatus.Missing) strings.noReading else "${latest.heartRate} bpm",
+                heart.label(strings), Icons.Filled.Favorite, colors.onSurfaceVariant
             )
         }
     }
@@ -408,63 +382,28 @@ private fun HistoryHero(
 
 @Composable
 private fun HeroMetric(
-    label: String,
-    value: String,
-    status: String,
-    statusColor: Color,
-    statusContainer: Color,
-    sublabel: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    iconTint: Color,
-    modifier: Modifier = Modifier,
+    modifier: Modifier, label: String, value: String, status: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color,
 ) {
-    Row(modifier, verticalAlignment = Alignment.Top) {
-        Box(
-            Modifier
-                .size(34.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(18.dp))
-        }
-        Spacer(Modifier.width(10.dp))
-        Column {
+    Column(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, Modifier.size(18.dp), tint)
             Text(
-                label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                label, Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    value,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Spacer(Modifier.width(6.dp))
-                StatusPill(status, statusColor, statusContainer)
-            }
-            Text(
-                sublabel,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+        }
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            itemVerticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(value, style = MaterialTheme.typography.titleLarge, fontSize = 21.sp)
+            if (status.isNotBlank()) Text(
+                status, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.tertiary
             )
         }
     }
-}
-
-@Composable
-private fun DeltaPill(delta: Double) {
-    val extra = LocalKScaleExtraColors.current
-    val down = delta < 0
-    val color = if (down) extra.success else extra.amber
-    val container = if (down) extra.successContainer else extra.amberContainer
-    val arrow = if (delta == 0.0) "" else if (down) "↓ " else "↑ "
-    StatusPill(
-        text = "$arrow${abs(delta).rounded(1)} kg",
-        contentColor = color,
-        containerColor = container,
-    )
 }
 
 @Composable
@@ -481,7 +420,6 @@ private fun TrendCard(
 ) {
     val strings = LocalStrings.current
     var rangeMenu by remember { mutableStateOf(false) }
-    val extra = LocalKScaleExtraColors.current
 
     KCard(Modifier.fillMaxWidth().padding(top = 14.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
@@ -545,13 +483,13 @@ private fun TrendCard(
                 }
                 Spacer(Modifier.weight(1f))
                 if (delta != null) {
-                    val down = delta < 0
-                    val arrow = if (delta == 0.0) "" else if (down) "↓ " else "↑ "
+                    val change = if (metric == TrendMetric.Weight) measurementChange(delta)
+                    else measurementChange(delta, strings.percentagePoints)
                     Text(
-                        "$arrow${abs(delta).rounded(decimals)} $unit",
+                        change,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (down) extra.success else extra.amber,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -568,6 +506,7 @@ private fun TrendCard(
                     points = chartPoints,
                     unit = unit,
                     decimals = decimals,
+                    height = 105.dp,
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
@@ -578,28 +517,40 @@ private fun TrendCard(
 @Composable
 private fun MetricToggle(metric: TrendMetric, onSelect: (Int) -> Unit) {
     val strings = LocalStrings.current
-    Surface(
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-//        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-    ) {
-        Row(Modifier.padding(3.dp)) {
+    val colors = MaterialTheme.colorScheme
+    val borderWidth = 1.dp
+    val touchInset = 7.dp
+    Box {
+        // 上下各 7dp 留给触控，描边和选中底色随文字一起增高。
+        Box(
+            Modifier.matchParentSize()
+                .padding(vertical = touchInset)
+                .border(borderWidth, colors.outlineVariant, CircleShape),
+        )
+        Row(Modifier.selectableGroup().width(IntrinsicSize.Max).height(IntrinsicSize.Min)) {
             TrendMetric.entries.forEachIndexed { index, m ->
                 val selected = m == metric
-                Surface(
-                    onClick = { onSelect(index) },
-                    shape = CircleShape,
-                    color = if (selected) MaterialTheme.colorScheme.secondaryContainer
-                    else Color.Transparent,
-                    contentColor = if (selected)
-                        MaterialTheme.colorScheme.onSecondaryContainer
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                Box(
+                    modifier = Modifier.weight(1f).fillMaxHeight().widthIn(min = 67.dp)
+                        .clip(CircleShape)
+                        .selectable(
+                            selected,
+                            role = Role.RadioButton,
+                            onClick = { onSelect(index) })
+                        .padding(horizontal = borderWidth, vertical = touchInset + borderWidth)
+                        .background(
+                            if (selected) colors.secondaryContainer else Color.Transparent,
+                            CircleShape
+                        )
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         if (m == TrendMetric.Weight) strings.historyMetricWeight
                         else strings.historyMetricFat,
-                        style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                     )
                 }
             }
@@ -615,7 +566,7 @@ private fun MeasurementRow(
 ) {
     val strings = LocalStrings.current
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -651,7 +602,7 @@ private fun MeasurementRow(
     }
 }
 
-/** 体脂健康区间：男性 10–20%，女性 20–30%（设计稿按男性示例标注）。 */
+/** 体脂参考区间：男性 10–20%，女性 20–30%（设计稿按男性示例标注）。 */
 internal fun healthyFatRange(sex: Sex): Pair<Int, Int> =
     if (sex == Sex.Male) 10 to 20 else 20 to 30
 

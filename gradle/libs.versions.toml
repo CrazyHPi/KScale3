@@ -19,6 +19,7 @@ kotlinx-datetime = "0.8.0"
 kotlinx-serialization = "1.11.0"
 material3 = "1.12.0-alpha03"
 navigation = "2.9.2"
+navigationEvent = "1.1.1"
 sqldelight = "2.4.0"
 
 [libraries]
@@ -44,6 +45,7 @@ compose-uiToolingPreview = { module = "org.jetbrains.compose.ui:ui-tooling-previ
 compose-icons-core = { module = "org.jetbrains.compose.material:material-icons-core", version.ref = "composeIcons" }
 compose-icons-extended = { module = "org.jetbrains.compose.material:material-icons-extended", version.ref = "composeIcons" }
 navigation-compose = { module = "org.jetbrains.androidx.navigation:navigation-compose", version.ref = "navigation" }
+navigation-event-compose = { module = "androidx.navigationevent:navigationevent-compose", version.ref = "navigationEvent" }
 
 kable-core = { module = "com.juul.kable:kable-core", version.ref = "kable" }
 

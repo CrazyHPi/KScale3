@@ -17,9 +17,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -34,6 +36,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import xyz.crazyh.kscale3.di.AppContainer
 import xyz.crazyh.kscale3.domain.LanguageSetting
+import xyz.crazyh.kscale3.ui.components.RegistrationDialog
 import xyz.crazyh.kscale3.ui.components.ScaleGlyph
 import xyz.crazyh.kscale3.ui.i18n.AppLanguage
 import xyz.crazyh.kscale3.ui.i18n.AppStrings
@@ -148,6 +151,11 @@ private fun AppScaffold(
     fun routeActive(route: Route): Boolean =
         currentRoute?.contains(route::class.simpleName ?: "@") == true
 
+    val busy by sessionVm.busy.collectAsState()
+    val pending by sessionVm.pendingResult.collectAsState()
+    val registration by sessionVm.registering.collectAsState()
+    registration?.let { RegistrationDialog(sessionVm, it) }
+
     val isProfile = routeActive(Route.Profile)
     val isWeighIn = routeActive(Route.WeighIn)
     val isSettings = routeActive(Route.Settings)
@@ -192,6 +200,7 @@ private fun AppScaffold(
                         }
                         NavigationBarItem(
                             selected = selected,
+                            enabled = (!busy || registration != null) && pending == null,
                             onClick = { navigateTab(tab.route) },
                             icon = tab.icon,
                             label = { Text(tab.label(strings)) },
@@ -213,20 +222,39 @@ private fun AppScaffold(
         if (deviceState is DeviceState.Loading) {
             Box(Modifier.padding(padding)) { }
         } else {
+            // Keep the tab back stack rooted at WeighIn even after the first device is saved.
+            var onboarding by rememberSaveable { mutableStateOf(deviceState is DeviceState.None) }
+            var createMember by rememberSaveable { mutableStateOf(false) }
+            if (onboarding) {
+                Box(Modifier.padding(padding)) {
+                    DeviceScanScreen(
+                        sessionVm, onDone = { onboarding = false },
+                        onAddMember = { createMember = true; onboarding = false }, onBack = null
+                    )
+                }
+                return@Scaffold
+            }
+            LaunchedEffect(createMember) {
+                if (createMember) {
+                    navController.navigate(Route.UserEdit(null))
+                    createMember = false
+                }
+            }
             NavHost(
                 navController = navController,
-                startDestination = if (deviceState is DeviceState.Found) Route.WeighIn else Route.DeviceScan,
+                startDestination = Route.WeighIn,
                 modifier = Modifier.padding(padding),
             ) {
                 composable<Route.DeviceScan> {
                     DeviceScanScreen(
                         vm = sessionVm,
-                        onDone = {
-                            navController.navigate(Route.WeighIn) {
+                        onDone = { goWeighIn() },
+                        onAddMember = {
+                            navController.navigate(Route.UserEdit(null)) {
                                 popUpTo(Route.DeviceScan) { inclusive = true }
-                                launchSingleTop = true
                             }
                         },
+                        onBack = { navController.popBackStack() },
                     )
                 }
                 composable<Route.Profile> {
@@ -287,7 +315,7 @@ private fun AppScaffold(
                         onSetLanguage = onSetLanguage,
                         onForgetDevice = {
                             navController.navigate(Route.DeviceScan) {
-                                popUpTo(Route.Settings) { inclusive = true }
+                                popUpTo(Route.WeighIn)
                             }
                         },
                         onGoDevice = { navController.navigate(Route.DeviceScan) },

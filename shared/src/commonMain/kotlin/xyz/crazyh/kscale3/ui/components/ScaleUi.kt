@@ -1,6 +1,5 @@
 package xyz.crazyh.kscale3.ui.components
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,15 +15,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.MonitorWeight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -33,12 +28,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -48,102 +39,33 @@ import androidx.compose.ui.unit.sp
 import xyz.crazyh.kscale3.ui.i18n.LocalStrings
 import xyz.crazyh.kscale3.ui.theme.MonoTextStyle
 
-/** 自定义秤图标：圆角秤体 + 显示屏 + 中心感应点。 */
-@Composable
-fun ScaleGlyph(
-    modifier: Modifier = Modifier,
-    tint: Color = LocalContentColor.current,
-) {
-    Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        val stroke = w * 0.075f
-        // 秤体
-        drawRoundRect(
-            color = tint,
-            topLeft = Offset(w * 0.13f, h * 0.26f),
-            size = Size(w * 0.74f, h * 0.58f),
-            cornerRadius = CornerRadius(w * 0.15f),
-            style = Stroke(width = stroke),
-        )
-        // 显示屏
-        drawRoundRect(
-            color = tint,
-            topLeft = Offset(w * 0.30f, h * 0.38f),
-            size = Size(w * 0.40f, h * 0.15f),
-            cornerRadius = CornerRadius(w * 0.04f),
-        )
-        // 感应点
-        drawCircle(
-            color = tint,
-            radius = w * 0.035f,
-            center = Offset(w * 0.5f, h * 0.68f),
-        )
-    }
-}
-
-enum class AvatarBadge { Registered, Locked }
-
-/** 首字头像；[badge] 为注册 check / 未注册 lock 徽章。 */
 @Composable
 fun InitialAvatar(
     name: String,
     size: Dp,
-    modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
     contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
-    badge: AvatarBadge? = null,
 ) {
-    Box(modifier.size(size)) {
-        Box(
-            Modifier.size(size).clip(CircleShape).background(containerColor),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = name.firstOrNull()?.toString() ?: "?",
-                color = contentColor,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = (size.value * 0.36f).sp,
-            )
-        }
-        if (badge != null) {
-            val badgeSize = size * 0.36f
-            Box(
-                Modifier
-                    .align(Alignment.BottomEnd)
-                    .size(badgeSize)
-                    .clip(CircleShape)
-                    .background(
-                        when (badge) {
-                            AvatarBadge.Registered -> MaterialTheme.colorScheme.primary
-                            AvatarBadge.Locked -> MaterialTheme.colorScheme.outline
-                        }
-                    )
-                    .padding(badgeSize * 0.16f),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = when (badge) {
-                        AvatarBadge.Registered -> Icons.Filled.Check
-                        AvatarBadge.Locked -> Icons.Filled.Lock
-                    },
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(badgeSize * 0.68f),
-                )
-            }
-        }
+    Box(
+        Modifier.size(size).clip(CircleShape).background(containerColor),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            name.firstOrNull()?.toString() ?: "?",
+            color = contentColor,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = (size.value * .36f).sp,
+            maxLines = 1,
+        )
     }
 }
 
-/** 状态胶囊：已注册 / 未注册 / 偏高 / 正常。 */
 @Composable
 fun StatusPill(
     text: String,
     contentColor: Color,
     containerColor: Color,
     modifier: Modifier = Modifier,
-    leadingDot: Boolean = false,
     icon: ImageVector? = null,
 ) {
     Surface(
@@ -156,10 +78,6 @@ fun StatusPill(
             Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (leadingDot) {
-                Box(Modifier.size(6.dp).clip(CircleShape).background(contentColor))
-                Spacer(Modifier.width(5.dp))
-            }
             if (icon != null) {
                 Icon(icon, contentDescription = null, modifier = Modifier.size(12.dp))
                 Spacer(Modifier.width(4.dp))
@@ -205,7 +123,7 @@ fun KCard(
 fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
-        style = MaterialTheme.typography.labelLarge,
+        style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier.padding(start = 8.dp, top = 20.dp, bottom = 8.dp),
     )
@@ -214,7 +132,7 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
 /** 设置行：图标 + 标题/副标题 + 值 + chevron。 */
 @Composable
 fun SettingRow(
-    icon: ImageVector,
+    icon: ImageVector?,
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
@@ -239,7 +157,13 @@ fun SettingRow(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(22.dp))
+        if (icon == null) ScaleGlyph(Modifier.size(22.dp), iconColor)
+        else Icon(
+            icon,
+            contentDescription = null,
+            tint = iconColor,
+            modifier = Modifier.size(22.dp)
+        )
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(
@@ -282,9 +206,9 @@ fun ConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     destructive: Boolean = true,
+    cancelLabel: String = LocalStrings.current.commonCancel,
     icon: ImageVector = Icons.Outlined.Delete,
 ) {
-    val strings = LocalStrings.current
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = {
@@ -319,7 +243,7 @@ fun ConfirmDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(strings.commonCancel) }
+            TextButton(onClick = onDismiss) { Text(cancelLabel) }
         },
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = MaterialTheme.shapes.extraLarge,
@@ -334,28 +258,22 @@ fun EmptyState(
     modifier: Modifier = Modifier,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
-    icon: ImageVector = Icons.Outlined.MonitorWeight,
+    icon: ImageVector? = null,
 ) {
     Column(
         modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Box(
-            Modifier
-                .size(64.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primaryContainer),
+        if (icon == null) {
+            ScaleGlyph(Modifier.size(176.dp))
+        } else Box(
+            Modifier.size(96.dp).clip(CircleShape)
+                .background(MaterialTheme.colorScheme.secondaryContainer),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.size(28.dp),
-            )
+            Icon(icon, null, Modifier.size(44.dp), MaterialTheme.colorScheme.primary)
         }
-        Spacer(Modifier.width(0.dp))
         Text(
             title,
             style = MaterialTheme.typography.titleMedium,
@@ -370,7 +288,10 @@ fun EmptyState(
             modifier = Modifier.padding(top = 6.dp),
         )
         if (actionLabel != null && onAction != null) {
-            TextButton(onClick = onAction, modifier = Modifier.padding(top = 8.dp)) {
+            androidx.compose.material3.Button(
+                onClick = onAction,
+                modifier = Modifier.padding(top = 18.dp)
+            ) {
                 Text(actionLabel)
             }
         }
@@ -390,7 +311,7 @@ fun InfoBanner(text: String, modifier: Modifier = Modifier, icon: ImageVector? =
         modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f))
+            .background(MaterialTheme.colorScheme.secondaryContainer)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

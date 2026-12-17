@@ -1,12 +1,9 @@
 package xyz.crazyh.kscale3.ui.screens
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -15,11 +12,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.LinkOff
-import androidx.compose.material.icons.outlined.MonitorWeight
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
@@ -39,7 +36,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -57,6 +53,7 @@ import xyz.crazyh.kscale3.ui.components.ScaleGlyph
 import xyz.crazyh.kscale3.ui.components.SectionLabel
 import xyz.crazyh.kscale3.ui.components.SettingRow
 import xyz.crazyh.kscale3.ui.components.StatusPill
+import xyz.crazyh.kscale3.ui.components.screenRoot
 import xyz.crazyh.kscale3.ui.i18n.AppLanguage
 import xyz.crazyh.kscale3.ui.i18n.LocalStrings
 import xyz.crazyh.kscale3.ui.i18n.errorText
@@ -167,7 +164,7 @@ private fun SettingsContent(
     val firstHuid = registered.firstOrNull()?.huid
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        Modifier.screenRoot().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
     ) {
         Text(
             strings.settingsTitle,
@@ -178,24 +175,13 @@ private fun SettingsContent(
         SectionLabel(strings.settingsMyScale, Modifier.padding(start = 0.dp))
         KCard(
             Modifier.fillMaxWidth(),
-            onClick = onGoDevice,
+            onClick = if (busy) null else onGoDevice,
         ) {
             Row(
                 Modifier.fillMaxWidth().padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(
-                    Modifier
-                        .size(48.dp)
-                        .clip(MaterialTheme.shapes.medium)
-                        .background(MaterialTheme.colorScheme.primaryContainer),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    ScaleGlyph(
-                        Modifier.size(26.dp),
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
-                }
+                ScaleGlyph(Modifier.size(46.dp))
                 Spacer(Modifier.width(14.dp))
                 if (device == null) {
                     Column(Modifier.weight(1f)) {
@@ -231,7 +217,7 @@ private fun SettingsContent(
                         text = strings.settingsPaired,
                         contentColor = extra.success,
                         containerColor = extra.successContainer,
-                        leadingDot = true,
+                        icon = Icons.Filled.Check,
                     )
                 }
             }
@@ -251,7 +237,7 @@ private fun SettingsContent(
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
             )
             SettingRow(
-                icon = Icons.Outlined.MonitorWeight,
+                icon = null,
                 title = strings.settingsWeightUnit,
                 value = weightUnit?.let { strings.weightUnitName(it) }
                     ?: if (unitBusy) strings.settingsConnectingScale else "—",
@@ -276,7 +262,7 @@ private fun SettingsContent(
                 title = strings.settingsDeleteScale,
                 subtitle = strings.settingsDeleteScaleSubtitle,
                 destructive = true,
-                enabled = device != null && !resetBusy,
+                enabled = device != null && !busy,
                 onClick = { confirmForget = true },
             )
             HorizontalDivider(
@@ -305,7 +291,7 @@ private fun SettingsContent(
         SectionLabel(strings.settingsAdvanced)
         KCard(Modifier.fillMaxWidth()) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
@@ -321,13 +307,16 @@ private fun SettingsContent(
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.weight(1f),
                 )
+                if (showDebugInfo) TextButton(onClick = { showFrameLog = true }) {
+                    Text(strings.settingsViewFrameLog, style = MaterialTheme.typography.labelMedium)
+                }
                 Switch(checked = showDebugInfo, onCheckedChange = onSetDebugInfo)
             }
             HorizontalDivider(
                 Modifier.padding(start = 54.dp),
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
             )
-            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
                 Row {
                     InfoCell(
                         label = strings.settingsModel,
@@ -341,7 +330,7 @@ private fun SettingsContent(
                         mono = true,
                     )
                 }
-                Row(Modifier.padding(top = 12.dp)) {
+                Row(Modifier.padding(top = 8.dp)) {
                     InfoCell(
                         label = strings.settingsConfigState,
                         value = info.configCode?.toString() ?: "—",
@@ -355,14 +344,7 @@ private fun SettingsContent(
                         mono = true,
                     )
                 }
-                if (showDebugInfo) {
-                    TextButton(
-                        onClick = { showFrameLog = true },
-                        modifier = Modifier.align(Alignment.End).padding(top = 4.dp),
-                    ) {
-                        Text("${strings.settingsViewFrameLog}  ›")
-                    }
-                }
+
             }
         }
 
@@ -403,6 +385,7 @@ private fun SettingsContent(
                 Column(
                     Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
                 ) {
+                    Text(strings.settingsLogFramesOnly, style = MaterialTheme.typography.bodySmall)
                     if (log.isEmpty()) {
                         Text(
                             strings.settingsLogEmpty,

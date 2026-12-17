@@ -151,7 +151,7 @@ class SessionViewModel(private val container: AppContainer) : ViewModel() {
      * @param macInput 自动填入或用户修改的 MAC，Android 留空时取扫描地址。
      * @return false = MAC 非法/缺失。
      */
-    fun saveDevice(name: String?, bleId: String?, macInput: String): Boolean {
+    suspend fun saveDevice(name: String?, bleId: String?, macInput: String): Boolean {
         val typedMac = macInput.trim()
         val mac = when {
             typedMac.isValidMacAddress() -> typedMac
@@ -165,19 +165,17 @@ class SessionViewModel(private val container: AppContainer) : ViewModel() {
         // 设备变了：旧连接不再有意义，关闭后由下一次操作重新连接
         val newKey = "$connectionId|$mac"
         if (sessionKey != null && sessionKey != newKey) closeSession()
-        viewModelScope.launch {
-            container.deviceRepository.save(
-                PairedDevice(
-                    id = 0,
-                    mac = mac,
-                    bleId = connectionId,
-                    name = name ?: "HUAWEI Scale 3",
-                    model = null,
-                    sn = null,
-                    lastSeen = kotlin.time.Clock.System.now(),
-                ),
-            )
-        }
+        container.deviceRepository.save(
+            PairedDevice(
+                id = 0,
+                mac = mac,
+                bleId = connectionId,
+                name = name ?: "HUAWEI Scale 3",
+                model = null,
+                sn = null,
+                lastSeen = kotlin.time.Clock.System.now(),
+            ),
+        )
         return true
     }
 
@@ -236,10 +234,31 @@ class SessionViewModel(private val container: AppContainer) : ViewModel() {
     /** 当前称重/注册协程；取消时可连同"会话创建前"的扫描一起停掉。 */
     private var activeOperationJob: Job? = null
 
+    private val _selectedId = MutableStateFlow<Long?>(null)
+    val selectedId = _selectedId.asStateFlow()
+    private val _registering = MutableStateFlow<UserProfile?>(null)
+    val registering = _registering.asStateFlow()
+    private val _registrationConfirmed = MutableStateFlow(false)
+    val registrationConfirmed = _registrationConfirmed.asStateFlow()
+
+    fun selectMember(id: Long?) {
+        if (_busy.value || _pendingResult.value != null) return
+        _selectedId.value = id
+        _sessionState.value = SessionState.Idle
+    }
+
+    fun dismissRegistration() {
+        if (_busy.value) return
+        _registering.value = null
+        _sessionState.value = SessionState.Idle
+    }
+
     /** Mode 2 日常称重。 */
     fun startWeighIn(user: UserProfile) {
         if (_busy.value || _unitBusy.value || _resetBusy.value) return
+        if (_pendingResult.value != null) return
         val current = users.value.firstOrNull { it.id == user.id } ?: return
+        _selectedId.value = current.id
         if (!current.isRegisteredOn(device.value?.mac)) {
             _sessionState.value = SessionState.Failed(SessionError.UserNotRecognised)
             return
@@ -251,12 +270,17 @@ class SessionViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     /** 0x31 确认后秤已写入 HUID。用户取消后续测量也必须完成这次短事务。 */
-    fun startRegistration(user: UserProfile) =
+    fun startRegistration(user: UserProfile) {
+        if (_busy.value || _unitBusy.value || _resetBusy.value || device.value == null || _pendingResult.value != null) return
+        _registering.value = user
+        _registrationConfirmed.value = false
         launchOperation(duringRegistration = true) { s, mac ->
             val result = s.pair(user.toDraft(), mac) { huid ->
                 try {
                     withContext(NonCancellable) {
                         container.userRepository.markRegistered(user.id, huid, now(), mac)
+                        _registrationConfirmed.value = true
+                        _selectedId.value = user.id
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -268,6 +292,7 @@ class SessionViewModel(private val container: AppContainer) : ViewModel() {
                 result.result?.let { m ->
                     container.measurementRepository.insert(m.toMeasurement(user.id, now()))
                 }
+            }
         }
     }
 
@@ -276,6 +301,7 @@ class SessionViewModel(private val container: AppContainer) : ViewModel() {
      * 只有忘记设备/更换设备/VM 销毁才真正断连。
      */
     fun cancelSession() {
+        _registering.value = null
         session?.cancelOperation()
         activeOperationJob?.cancel()
         activeOperationJob = null
@@ -440,6 +466,7 @@ class SessionViewModel(private val container: AppContainer) : ViewModel() {
                 container.measurementRepository.insert(
                     pending.result.toMeasurement(pending.userId, now())
                 )
+                _sessionState.value = SessionState.Idle
                 _pendingResult.value = null
             } catch (e: Exception) {
                 println("[KScale3] save measurement failed")
@@ -452,6 +479,8 @@ class SessionViewModel(private val container: AppContainer) : ViewModel() {
 
     /** 放弃本次结果（不写库）；结果页关闭时调用。 */
     fun discardPendingMeasurement() {
+        if (_saving.value) return
+        _sessionState.value = SessionState.Idle
         _saveError.value = false
         _pendingResult.value = null
     }

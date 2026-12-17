@@ -1,50 +1,64 @@
 package xyz.crazyh.kscale3.ui.screens
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import xyz.crazyh.kscale3.di.AppContainer
+import xyz.crazyh.kscale3.domain.PairedDevice
 import xyz.crazyh.kscale3.domain.Sex
 import xyz.crazyh.kscale3.domain.UserProfile
 import xyz.crazyh.kscale3.domain.UserProfileDraft
-import xyz.crazyh.kscale3.session.SessionState
-import xyz.crazyh.kscale3.ui.components.SessionProgressDialog
+import xyz.crazyh.kscale3.ui.components.BackHandler
+import xyz.crazyh.kscale3.ui.components.Guidance
+import xyz.crazyh.kscale3.ui.components.InfoBanner
+import xyz.crazyh.kscale3.ui.components.InitialAvatar
+import xyz.crazyh.kscale3.ui.components.PrimaryAction
+import xyz.crazyh.kscale3.ui.components.ScreenTitle
 import xyz.crazyh.kscale3.ui.components.rounded
+import xyz.crazyh.kscale3.ui.components.screenRoot
 import xyz.crazyh.kscale3.ui.i18n.LocalStrings
-import xyz.crazyh.kscale3.ui.maskHuid
+import xyz.crazyh.kscale3.ui.preview.previewDevice
 import xyz.crazyh.kscale3.ui.preview.previewUsers
+import xyz.crazyh.kscale3.ui.theme.KScaleTheme
 import xyz.crazyh.kscale3.ui.vm.SessionViewModel
 
-/** 表单校验错误（存原因而非已渲染文案，切换语言后可重新映射）。 */
-private enum class EditError { NameRequired, AgeRange, HeightRange, GoalFormat }
-
-/**
- * 用户编辑/新建屏（PLAN UI-2）：姓名/性别/年龄/身高/目标体重表单 + 保存；
- * 已保存的档案带"注册到秤（Mode 1）"入口（新建须先保存再注册）。
- */
 @Composable
 fun UserEditScreen(
     container: AppContainer,
@@ -52,221 +66,208 @@ fun UserEditScreen(
     userId: Long?,
     onBack: () -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
-    val users by vm.users.collectAsState()
+    val t = LocalStrings.current
     val device by vm.device.collectAsState()
-    val loaded = users.firstOrNull { it.id == userId }
-    if (userId != null && loaded == null) return
-    val sessionState by vm.sessionState.collectAsState()
-    val busy by vm.busy.collectAsState()
-
-    UserEditContent(
-        isNew = userId == null,
-        loaded = loaded,
-        deviceMac = device?.mac,
-        busy = busy,
-        sessionState = sessionState,
-        onSave = { draft ->
-            scope.launch {
-                val existing = loaded
-                if (existing == null) {
-                    container.userRepository.insert(draft)
-                } else {
-                    container.userRepository.update(
-                        existing.copy(
-                            name = draft.name,
-                            sex = draft.sex,
-                            age = draft.age,
-                            heightCm = draft.heightCm,
-                            goalWeightKg = draft.goalWeightKg,
-                        ),
-                    )
-                }
+    val users by vm.users.collectAsState()
+    val busy by vm.busyOrUnit.collectAsState()
+    val scope = rememberCoroutineScope()
+    var createdId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    val member = users.firstOrNull { it.id == (createdId ?: userId) }
+    if ((createdId ?: userId) != null && member == null) {
+        Box(
+            Modifier.screenRoot(),
+            contentAlignment = Alignment.Center
+        ) { CircularProgressIndicator() }
+        return
+    }
+    if (createdId != null && member != null) {
+        Column(Modifier.screenRoot().padding(horizontal = 16.dp)) {
+            ScreenTitle(t.registerTitle, onBack)
+            Column(
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                    .padding(top = 100.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                InitialAvatar(member.name, 96.dp)
+                Spacer(Modifier.height(36.dp))
+                Guidance(
+                    t.profileSaved(member.name),
+                    device?.let { t.registerOn(it.name) } ?: t.profileNoDeviceBanner)
+                if (device != null) Text(
+                    t.registerVerify(member.name),
+                    textAlign = TextAlign.Center
+                )
+            }
+            if (device != null) PrimaryAction(t.registerContinue, !busy) {
+                vm.startRegistration(member)
                 onBack()
             }
-        },
-        onRegister = { loaded?.let { vm.startRegistration(it) } },
-        onBack = onBack,
-        onCancelSession = vm::cancelSession,
+            TextButton(
+                onBack,
+                Modifier.fillMaxWidth().padding(vertical = 16.dp)
+            ) { Text(t.registerLater) }
+        }
+        return
+    }
+    BackHandler(saving) {}
+    UserEditForm(member, device, busy || saving, failed, onBack) { draft, register ->
+        if (!saving) {
+            saving = true
+            failed = false
+            scope.launch {
+                try {
+                    if (member == null) {
+                        val id = container.userRepository.insert(draft)
+                        vm.selectMember(id)
+                        if (device != null) createdId = id else onBack()
+                    } else {
+                        val updated = member.copy(
+                            name = draft.name, sex = draft.sex, age = draft.age,
+                            heightCm = draft.heightCm, goalWeightKg = draft.goalWeightKg
+                        )
+                        container.userRepository.update(updated)
+                        if (register) vm.startRegistration(updated)
+                        onBack()
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    failed = true
+                } finally {
+                    saving = false
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UserEditForm(
+    member: UserProfile?, device: PairedDevice?, busy: Boolean, failed: Boolean,
+    back: () -> Unit, save: (UserProfileDraft, Boolean) -> Unit,
+) {
+    val t = LocalStrings.current
+    val registered = member?.isRegisteredOn(device?.mac) == true
+    var name by rememberSaveable { mutableStateOf(member?.name.orEmpty()) }
+    var male by rememberSaveable { mutableStateOf(member?.sex != Sex.Female) }
+    var age by rememberSaveable { mutableStateOf(member?.age?.toString() ?: "30") }
+    var height by rememberSaveable { mutableStateOf(member?.heightCm?.toString() ?: "170") }
+    var goal by rememberSaveable { mutableStateOf(member?.goalWeightKg?.rounded(1).orEmpty()) }
+    var attempted by rememberSaveable { mutableStateOf(false) }
+    val ageValue = age.toIntOrNull()
+    val heightValue = height.toIntOrNull()
+    val goalValue = goal.trim().replace(',', '.').toDoubleOrNull()
+    val invalidGoal =
+        goal.isNotBlank() && (goalValue == null || !goalValue.isFinite() || goalValue <= 0.0)
+
+    fun submit(register: Boolean) {
+        attempted = true
+        if (name.isBlank() || ageValue == null || ageValue !in 10..120 ||
+            heightValue == null || heightValue !in 80..230 || invalidGoal
+        ) return
+        save(
+            UserProfileDraft(
+                name.trim(),
+                if (male) Sex.Male else Sex.Female,
+                ageValue,
+                heightValue,
+                goalValue
+            ), register
+        )
+    }
+    Column(Modifier.screenRoot().imePadding().padding(horizontal = 16.dp)) {
+        ScreenTitle(if (member == null) t.editNewTitle else t.editTitle, if (busy) null else back)
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp)
+        ) {
+            ProfileField(
+                name,
+                { name = it },
+                t.editName,
+                error = t.editErrorNameRequired.takeIf { attempted && name.isBlank() })
+            Column {
+                Text(t.editSex, style = MaterialTheme.typography.bodyMedium)
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    listOf(t.editMale, t.editFemale).forEachIndexed { i, label ->
+                        SegmentedButton(
+                            selected = male == (i == 0), onClick = { male = i == 0 },
+                            shape = SegmentedButtonDefaults.itemShape(i, 2)
+                        ) { Text(label) }
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                ProfileField(
+                    age,
+                    { age = it },
+                    t.editAge,
+                    Modifier.weight(1f),
+                    t.editYears,
+                    KeyboardType.Number,
+                    t.editErrorAgeRange.takeIf { attempted && (ageValue == null || ageValue !in 10..120) })
+                ProfileField(
+                    height,
+                    { height = it },
+                    t.editHeightShort,
+                    Modifier.weight(1f),
+                    "cm",
+                    KeyboardType.Number,
+                    t.editErrorHeightRange.takeIf { attempted && (heightValue == null || heightValue !in 80..230) })
+            }
+            ProfileField(
+                goal, { goal = it }, t.editGoalShort, unit = "kg", type = KeyboardType.Decimal,
+                error = t.editErrorGoalFormat.takeIf { attempted && invalidGoal })
+            if (device == null) InfoBanner(t.profileNoDeviceBanner)
+            else if (member == null) InfoBanner(t.editSaveHint, icon = Icons.Outlined.Info)
+            else if (registered) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
+                    Text(t.registeredOn(device.name), Modifier.padding(start = 8.dp))
+                }
+                Text(t.editSyncHint, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        if (failed) Text(t.saveProblem, color = MaterialTheme.colorScheme.error)
+        if (member != null && device != null) TextButton(
+            { submit(true) },
+            Modifier.fillMaxWidth(),
+            enabled = !busy
+        ) {
+            Text(if (registered) t.editSaveReRegister else t.editSaveRegister)
+        }
+        PrimaryAction(if (member == null) t.editSaveProfile else t.editSaveChange, !busy) {
+            submit(
+                false
+            )
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun ProfileField(
+    value: String, change: (String) -> Unit, label: String, modifier: Modifier = Modifier,
+    unit: String? = null, type: KeyboardType = KeyboardType.Text, error: String? = null,
+) {
+    OutlinedTextField(
+        value,
+        change,
+        modifier.fillMaxWidth(),
+        label = { Text(label) },
+        suffix = unit?.let { { Text(it) } },
+        isError = error != null,
+        supportingText = error?.let { { Text(it) } },
+        singleLine = true,
+        shape = MaterialTheme.shapes.medium,
+        keyboardOptions = KeyboardOptions(keyboardType = type)
     )
 }
 
-/** 无 ViewModel 的用户编辑 UI（供 @Preview）。 */
-@Composable
-private fun UserEditContent(
-    isNew: Boolean,
-    loaded: UserProfile?,
-    deviceMac: String? = null,
-    busy: Boolean,
-    sessionState: SessionState,
-    onSave: (UserProfileDraft) -> Unit,
-    onRegister: () -> Unit,
-    onBack: () -> Unit,
-    onCancelSession: () -> Unit,
-) {
-    var name by remember(loaded?.id) { mutableStateOf(loaded?.name ?: "") }
-    var male by remember(loaded?.id) { mutableStateOf(loaded?.sex != Sex.Female) }
-    var age by remember(loaded?.id) { mutableStateOf(loaded?.age?.toString() ?: "30") }
-    var height by remember(loaded?.id) { mutableStateOf(loaded?.heightCm?.toString() ?: "170") }
-    var goal by remember(loaded?.id) { mutableStateOf(loaded?.goalWeightKg?.rounded(1) ?: "") }
-    var error by remember { mutableStateOf<EditError?>(null) }
-    val strings = LocalStrings.current
-
-    fun save() {
-        val ageInt = age.toIntOrNull()
-        val heightInt = height.toIntOrNull()
-        val goalDouble = goal.trim().toDoubleOrNull()
-        when {
-            name.isBlank() -> error = EditError.NameRequired
-            ageInt == null || ageInt !in 10..120 -> error = EditError.AgeRange
-            heightInt == null || heightInt !in 80..230 -> error = EditError.HeightRange
-            goal.isNotBlank() && goalDouble == null -> error = EditError.GoalFormat
-            else -> {
-                error = null
-                onSave(
-                    UserProfileDraft(
-                        name = name.trim(),
-                        sex = if (male) Sex.Male else Sex.Female,
-                        age = ageInt,
-                        heightCm = heightInt,
-                        goalWeightKg = goalDouble,
-                    ),
-                )
-            }
-        }
-    }
-
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-    ) {
-        Text(
-            if (isNew) strings.editNewTitle else strings.editTitle,
-            style = MaterialTheme.typography.headlineSmall,
-        )
-
-        OutlinedTextField(
-            value = name,
-            onValueChange = { name = it },
-            label = { Text(strings.editName) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-        )
-        Row(Modifier.padding(top = 8.dp)) {
-            FilterChip(
-                selected = male,
-                onClick = { male = true },
-                label = { Text(strings.editMale) },
-            )
-            FilterChip(
-                selected = !male,
-                onClick = { male = false },
-                label = { Text(strings.editFemale) },
-                modifier = Modifier.padding(start = 8.dp),
-            )
-        }
-        OutlinedTextField(
-            value = age,
-            onValueChange = { age = it },
-            label = { Text(strings.editAge) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-        )
-        OutlinedTextField(
-            value = height,
-            onValueChange = { height = it },
-            label = { Text(strings.editHeight) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-        )
-        OutlinedTextField(
-            value = goal,
-            onValueChange = { goal = it },
-            label = { Text(strings.editGoal) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-        )
-
-        error?.let { e ->
-            Text(
-                when (e) {
-                    EditError.NameRequired -> strings.editErrorNameRequired
-                    EditError.AgeRange -> strings.editErrorAgeRange
-                    EditError.HeightRange -> strings.editErrorHeightRange
-                    EditError.GoalFormat -> strings.editErrorGoalFormat
-                },
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(top = 8.dp)
-            )
-        }
-        loaded?.takeIf { it.isRegisteredOn(deviceMac) }?.huid?.let {
-            Text(strings.editHuidLine(maskHuid(it)), style = MaterialTheme.typography.bodySmall)
-        }
-
-        Button(
-            onClick = { save() },
-            modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-            enabled = !busy,
-        ) {
-            Text(strings.commonSave)
-        }
-        if (!isNew && loaded != null && deviceMac != null) {
-            Button(
-                onClick = onRegister,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                enabled = !busy,
-            ) {
-                Text(
-                    if (loaded.isRegisteredOn(deviceMac)) strings.editReRegisterNewHuid
-                    else strings.editRegisterMode1
-                )
-            }
-        }
-        OutlinedButton(
-            onClick = onBack,
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            enabled = !busy,
-        ) {
-            Text(strings.commonBack)
-        }
-    }
-
-    SessionProgressDialog(state = sessionState, onCancel = onCancelSession, onDismiss = {})
-}
-
 @Preview
 @Composable
-private fun UserEditScreenPreview() {
-    MaterialTheme {
-        UserEditContent(
-            isNew = false,
-            loaded = previewUsers.first(),
-            deviceMac = previewUsers.first().registeredMac,
-            busy = false,
-            sessionState = SessionState.Idle,
-            onSave = {},
-            onRegister = {},
-            onBack = {},
-            onCancelSession = {},
-        )
-    }
-}
-
-@Preview
-@Composable
-private fun UserEditScreenNewPreview() {
-    MaterialTheme {
-        UserEditContent(
-            isNew = true,
-            loaded = null,
-            busy = false,
-            sessionState = SessionState.Idle,
-            onSave = {},
-            onRegister = {},
-            onBack = {},
-            onCancelSession = {},
-        )
-    }
+private fun EditPreview() {
+    KScaleTheme { UserEditForm(previewUsers.first(), previewDevice, false, false, {}) { _, _ -> } }
 }

@@ -26,6 +26,7 @@ import xyz.crazyh.kscale3.session.SessionError
 import xyz.crazyh.kscale3.session.SessionState
 import xyz.crazyh.kscale3.session.TEST_MAC
 import xyz.crazyh.kscale3.session.TestScale
+import xyz.crazyh.kscale3.session.biaPayload
 import xyz.crazyh.kscale3.session.tarePayload
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -119,6 +120,38 @@ class SessionViewModelTest {
         assertEquals(profile.huid, registered.huid)
         assertFalse(vm.busy.value)
         assertNull(vm.pendingResult.value)
+    }
+
+    @Test
+    fun measurementLocksMemberUntilResultIsSaved() = withVm { vm ->
+        registerAndCancelBia(vm)
+        val user = vm.users.value.single()
+        vm.startWeighIn(user)
+        vm.selectMember(null)
+        assertEquals(user.id, vm.selectedId.value)
+        assertEquals(GattUuids.TIME_SYNC, scale.peripheral.awaitWrite().uuid)
+        scale.sendStatus(GattUuids.TIME_SYNC, 0)
+        scale.profileExchange(code = 0)
+        scale.awaitQuery(GattUuids.MODEL)
+        scale.awaitQuery(GattUuids.OFFLINE_HISTORY)
+        scale.awaitProfilePacket()
+        scale.sendStatus(GattUuids.USER_PROFILE, 0)
+        scale.awaitQuery(GattUuids.BIA)
+        scale.sendEncrypted(GattUuids.BIA, biaPayload())
+        assertEquals(2, scale.awaitProfilePacket().type)
+        testScheduler.advanceUntilIdle()
+        assertEquals(user.id, vm.pendingResult.value?.userId)
+        vm.selectMember(null)
+        assertEquals(user.id, vm.selectedId.value)
+        vm.savePendingMeasurement()
+        vm.discardPendingMeasurement()
+        assertEquals(user.id, vm.pendingResult.value?.userId)
+        runCurrent()
+        assertEquals(72.5, vm.latestByUser.value[user.id]?.weightKg)
+        assertNull(vm.pendingResult.value)
+        assertEquals(SessionState.Idle, vm.sessionState.value)
+        vm.selectMember(null)
+        assertNull(vm.selectedId.value)
     }
 
     @Test

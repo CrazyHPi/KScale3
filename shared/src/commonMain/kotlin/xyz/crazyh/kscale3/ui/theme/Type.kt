@@ -16,7 +16,7 @@ internal val KScaleTypography = Typography(
     displayLarge = TextStyle(
         fontFamily = Sans,
         fontWeight = FontWeight.Medium,
-        fontSize = 56.sp,
+        fontSize = 58.sp,
         lineHeight = 64.sp,
         letterSpacing = (-1.2).sp,
     ),
@@ -71,20 +71,20 @@ internal val KScaleTypography = Typography(
     labelMedium = TextStyle(
         fontFamily = Sans,
         fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
+        fontSize = 13.sp,
         lineHeight = 16.sp,
     ),
     labelSmall = TextStyle(
         fontFamily = Sans,
         fontWeight = FontWeight.Medium,
-        fontSize = 10.sp,
-        lineHeight = 14.sp,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
     ),
 )
 
 /** MAC / 序列号 / HUID 等标识使用等宽。 */
 val MonoTextStyle = TextStyle(
     fontFamily = FontFamily.Monospace,
-    fontSize = 11.sp,
+    fontSize = 13.sp,
     lineHeight = 16.sp,
 )

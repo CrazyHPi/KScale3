@@ -3,22 +3,29 @@ package xyz.crazyh.kscale3.ui.components
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import xyz.crazyh.kscale3.domain.UserProfile
 import xyz.crazyh.kscale3.session.SessionState
 import xyz.crazyh.kscale3.ui.i18n.LocalStrings
+import xyz.crazyh.kscale3.ui.i18n.errorText
 import xyz.crazyh.kscale3.ui.i18n.sessionGuide
+import xyz.crazyh.kscale3.ui.vm.SessionViewModel
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
@@ -29,54 +36,70 @@ fun Double.rounded(decimals: Int): String {
     return if (decimals <= 0) v.toInt().toString() else v.toString()
 }
 
-/** 分区标题（设备扫描页等沿用）。 */
 @Composable
-fun SectionTitle(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
-    )
-}
-
-/**
- * 会话进度对话框：按 [SessionState] 显示引导文案 + 不确定进度 + 可取消。
- * 称重页改为内联展示，此组件保留给成员注册等压栈操作。
- */
-@Composable
-fun SessionProgressDialog(
-    state: SessionState,
-    onCancel: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val visible = when (state) {
-        SessionState.Idle, is SessionState.Done, is SessionState.Paired, is SessionState.Failed -> false
-        else -> true
+fun RegistrationDialog(vm: SessionViewModel, user: UserProfile) {
+    val t = LocalStrings.current
+    val state by vm.sessionState.collectAsState()
+    val busy by vm.busy.collectAsState()
+    val confirmed by vm.registrationConfirmed.collectAsState()
+    val device by vm.device.collectAsState()
+    val failed = state as? SessionState.Failed
+    var hidden by remember(state, confirmed) { mutableStateOf(false) }
+    if (!busy && failed == null && state !is SessionState.Paired) {
+        LaunchedEffect(Unit) { vm.dismissRegistration() }
+        return
     }
-    // 「隐藏」只收起对话框、不打断会话；进入新的进行中状态时自动重新出现
-    var dismissed by remember(state) { mutableStateOf(false) }
-    if (!visible || dismissed) return
-    val strings = LocalStrings.current
+    if (hidden && busy) return
+    fun dismiss() {
+        if (busy) vm.cancelSession() else vm.dismissRegistration()
+    }
     AlertDialog(
-        onDismissRequest = onCancel,
-        title = { Text(strings.sessionDialogTitle) },
+        onDismissRequest = { if (busy) hidden = true else dismiss() },
+        title = {
+            Text(
+                listOfNotNull(user.name, device?.name).joinToString(" · "),
+                style = MaterialTheme.typography.titleMedium
+            )
+        },
         text = {
-            Column {
-                Text(strings.sessionGuide(state))
-                LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 16.dp))
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                val art = when {
+                    failed != null -> ScaleState.Disconnected
+                    confirmed -> ScaleState.Saved
+                    state == SessionState.AwaitingTare -> ScaleState.Measuring
+                    else -> ScaleState.Searching
+                }
+                ScaleGlyph(Modifier.size(124.dp), state = art)
+                Text(
+                    when {
+                        failed != null -> t.registerFailed
+                        confirmed -> t.weighStatePaired
+                        state == SessionState.AwaitingTare -> t.weighStateAwaitingTare
+                        else -> t.usersRegister
+                    }, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center
+                )
+                Text(
+                    when {
+                        failed != null -> t.errorText(failed.error)
+                        confirmed && busy -> t.registerRemaining
+                        confirmed -> t.registeredOn(device?.name.orEmpty())
+                        state == SessionState.Idle -> t.sessionConnecting
+                        else -> t.sessionGuide(state)
+                    }, Modifier.padding(vertical = 10.dp), textAlign = TextAlign.Center
+                )
+                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             }
         },
         confirmButton = {
-            TextButton(onClick = onCancel) { Text(strings.commonCancel) }
+            if (failed != null && !busy) {
+                TextButton({ vm.startRegistration(user) }) { Text(t.weighRecoveryReRegister) }
+            } else TextButton(::dismiss) {
+                Text(if (!busy) t.commonClose else if (confirmed) t.registerEnd else t.registerCancel)
+            }
         },
         dismissButton = {
-            TextButton(
-                onClick = {
-                    dismissed = true
-                    onDismiss()
-                },
-            ) { Text(strings.commonHide) }
+            if (busy) TextButton({ hidden = true }) { Text(t.commonHide) }
+            else if (failed != null) TextButton(::dismiss) { Text(t.commonCancel) }
         },
     )
 }

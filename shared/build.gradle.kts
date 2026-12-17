@@ -65,6 +65,7 @@ kotlin {
             implementation(libs.kotlinx.datetime)
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.navigation.compose)
+            implementation(libs.navigation.event.compose)
             implementation(libs.sqldelight.runtime)
             implementation(libs.sqldelight.coroutines)
         }

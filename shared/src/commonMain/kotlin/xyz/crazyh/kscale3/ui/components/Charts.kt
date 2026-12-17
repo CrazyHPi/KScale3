@@ -2,18 +2,14 @@ package xyz.crazyh.kscale3.ui.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -36,7 +32,6 @@ import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import xyz.crazyh.kscale3.domain.Measurement
-import xyz.crazyh.kscale3.ui.theme.LocalKScaleExtraColors
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -64,13 +59,13 @@ fun TrendChart(
     val gridColor = MaterialTheme.colorScheme.outlineVariant
     val surfaceColor = MaterialTheme.colorScheme.surface
     val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val onSurfaceColor = MaterialTheme.colorScheme.onSurface
+    val onSurfaceColor = MaterialTheme.colorScheme.onPrimary
     val textMeasurer = rememberTextMeasurer()
     var selectedIndex by remember(points) { mutableStateOf<Int?>(null) }
 
     val valueStyle =
-        TextStyle(color = lineColor, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-    val axisStyle = TextStyle(color = mutedColor, fontSize = 9.sp)
+        TextStyle(color = lineColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+    val axisStyle = TextStyle(color = mutedColor, fontSize = 12.sp)
 
     Canvas(
         modifier
@@ -79,7 +74,7 @@ fun TrendChart(
             .pointerInput(points) {
                 detectTapGestures { tap ->
                     if (points.isEmpty()) return@detectTapGestures
-                    val leftPad = 34.dp.toPx()
+                    val leftPad = 44.dp.toPx()
                     val rightPad = 12.dp.toPx()
                     val plotW = size.width - leftPad - rightPad
                     val xs = points.map { p -> leftPad + fractionX(points, p) * plotW }
@@ -92,7 +87,7 @@ fun TrendChart(
             },
     ) {
         if (points.isEmpty()) return@Canvas
-        val leftPad = 34.dp.toPx()
+        val leftPad = 44.dp.toPx()
         val rightPad = 12.dp.toPx()
         val topPad = 18.dp.toPx()
         val bottomPad = 22.dp.toPx()
@@ -139,9 +134,10 @@ fun TrendChart(
         xLabels.forEachIndexed { index, p ->
             val measured = textMeasurer.measure(timeFmt(p.at), axisStyle)
             val rawX = xOf(p) - measured.size.width / 2f
-            val x = if (xLabels.size == 1) (size.width - measured.size.width) / 2f
+            val x =
+                if (xLabels.size == 1) ((size.width - measured.size.width).coerceAtLeast(0f)) / 2f
             else if (index == 0) rawX.coerceAtLeast(0f)
-            else rawX.coerceAtMost(size.width - measured.size.width)
+                else rawX.coerceAtMost((size.width - measured.size.width).coerceAtLeast(0f))
             drawText(
                 measured,
                 topLeft = Offset(x, size.height - bottomPad + 6.dp.toPx()),
@@ -199,7 +195,7 @@ fun TrendChart(
         val lastLabel = last.value.rounded(decimals)
         val measuredLast = textMeasurer.measure(lastLabel, valueStyle)
         val labelX = (lastX - measuredLast.size.width / 2f)
-            .coerceIn(0f, size.width - measuredLast.size.width)
+            .coerceIn(0f, (size.width - measuredLast.size.width).coerceAtLeast(0f))
         val labelY = (lastY - measuredLast.size.height - 9.dp.toPx())
             .coerceAtLeast(0f)
         drawText(measuredLast, topLeft = Offset(labelX, labelY))
@@ -219,85 +215,24 @@ fun TrendChart(
             val tip = "${p.value.rounded(decimals)} $unit · ${timeFmt(p.at)}"
             val measured = textMeasurer.measure(
                 tip,
-                TextStyle(color = onSurfaceColor, fontSize = 10.sp),
+                TextStyle(color = onSurfaceColor, fontSize = 12.sp),
             )
             val tx = (x - measured.size.width / 2f)
-                .coerceIn(0f, size.width - measured.size.width)
+                .coerceIn(0f, (size.width - measured.size.width).coerceAtLeast(0f))
             val ty = (y - measured.size.height - 16.dp.toPx()).coerceAtLeast(0f)
+            val pad = 6.dp.toPx()
+            drawRoundRect(
+                lineColor,
+                Offset(tx - pad, ty - pad / 2),
+                Size(measured.size.width + 2 * pad, measured.size.height + pad),
+                CornerRadius(pad)
+            )
             drawText(measured, topLeft = Offset(tx, ty))
         }
     }
 }
 
-/** 体脂环（记录详情）：270° 弧 + 中心数值。 */
-@Composable
-fun FatRing(
-    fatPct: Double,
-    ringColor: Color,
-    modifier: Modifier = Modifier,
-    size: Dp = 104.dp,
-) {
-    val track = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-    Box(modifier.size(size), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(size)) {
-            val stroke = this.size.width * 0.08f
-            val inset = stroke / 2f
-            drawArc(
-                color = track,
-                startAngle = 135f,
-                sweepAngle = 270f,
-                useCenter = false,
-                topLeft = Offset(inset, inset),
-                size = Size(this.size.width - stroke, this.size.height - stroke),
-                style = Stroke(width = stroke, cap = StrokeCap.Round),
-            )
-            val sweep = (fatPct / 45.0).coerceIn(0.0, 1.0).toFloat() * 270f
-            drawArc(
-                color = ringColor,
-                startAngle = 135f,
-                sweepAngle = sweep,
-                useCenter = false,
-                topLeft = Offset(inset, inset),
-                size = Size(this.size.width - stroke, this.size.height - stroke),
-                style = Stroke(width = stroke, cap = StrokeCap.Round),
-            )
-        }
-        Text(
-            "${fatPct.rounded(1)}%",
-            style = MaterialTheme.typography.titleMedium,
-        )
-    }
-}
-
-/** 心率 ECG 折线（中性墨色，不给正常生命体征上报警色）。 */
-@Composable
-fun HeartRateSparkline(
-    modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-) {
-    Canvas(modifier.fillMaxWidth().height(32.dp)) {
-        val h = size.height
-        val w = size.width
-        val ys = listOf(0.50f, 0.50f, 0.36f, 0.72f, 0.42f, 0.52f, 0.60f, 0.50f, 0.44f, 0.66f, 0.50f)
-        val path = Path()
-        ys.forEachIndexed { i, f ->
-            val x = w * i / (ys.size - 1).toFloat()
-            val y = h * f
-            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-        }
-        drawPath(
-            path,
-            color = color,
-            style = Stroke(
-                width = 1.6.dp.toPx(),
-                cap = StrokeCap.Round,
-                join = StrokeJoin.Round,
-            ),
-        )
-    }
-}
-
-/** 体脂健康带：底色轨道 + 健康区间 + 当前值标记。 */
+/** 体脂参考带：底色轨道 + 参考区间 + 当前值标记。 */
 @Composable
 fun FatHealthBand(
     fatPct: Double,
@@ -307,11 +242,11 @@ fun FatHealthBand(
     modifier: Modifier = Modifier,
 ) {
     val trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
-    val healthyColor = LocalKScaleExtraColors.current.success.copy(alpha = 0.35f)
+    val healthyColor = MaterialTheme.colorScheme.secondary
     val surfaceColor = MaterialTheme.colorScheme.surface
     Canvas(modifier.fillMaxWidth().height(14.dp)) {
-        val domainMin = 5.0
-        val domainMax = 40.0
+        val domainMin = 0.0
+        val domainMax = 45.0
         fun frac(v: Double): Float =
             ((v - domainMin) / (domainMax - domainMin)).coerceIn(0.0, 1.0).toFloat()
 

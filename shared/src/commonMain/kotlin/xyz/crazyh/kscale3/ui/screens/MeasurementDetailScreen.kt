@@ -13,10 +13,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.BugReport
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -35,29 +34,20 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import xyz.crazyh.kscale3.di.AppContainer
 import xyz.crazyh.kscale3.domain.Measurement
-import xyz.crazyh.kscale3.domain.Sex
 import xyz.crazyh.kscale3.domain.UserProfile
 import xyz.crazyh.kscale3.domain.toEstimates
 import xyz.crazyh.kscale3.ui.components.ConfirmDialog
-import xyz.crazyh.kscale3.ui.components.EstimateGrid
-import xyz.crazyh.kscale3.ui.components.FatRing
-import xyz.crazyh.kscale3.ui.components.HeartRateSparkline
 import xyz.crazyh.kscale3.ui.components.KCard
-import xyz.crazyh.kscale3.ui.components.ScaleGlyph
-import xyz.crazyh.kscale3.ui.components.StatusPill
-import xyz.crazyh.kscale3.ui.components.rounded
+import xyz.crazyh.kscale3.ui.components.screenRoot
 import xyz.crazyh.kscale3.ui.i18n.LocalAppLanguage
 import xyz.crazyh.kscale3.ui.i18n.LocalStrings
 import xyz.crazyh.kscale3.ui.i18n.formatDateLong
 import xyz.crazyh.kscale3.ui.i18n.formatTime
-import xyz.crazyh.kscale3.ui.theme.LocalKScaleExtraColors
-import kotlin.math.abs
 
 /**
  * 单次测量详情（设计稿 02）：整页替换原历史弹窗。
@@ -71,7 +61,6 @@ fun MeasurementDetailScreen(
 ) {
     val strings = LocalStrings.current
     val language = LocalAppLanguage.current
-    val extra = LocalKScaleExtraColors.current
     val scope = rememberCoroutineScope()
 
     val measurementFlow = remember(measurementId) {
@@ -87,7 +76,7 @@ fun MeasurementDetailScreen(
     }
 
     val measurement = measurementState ?: run {
-        Box(Modifier.fillMaxSize())
+        Box(Modifier.screenRoot())
         return
     }
 
@@ -103,13 +92,7 @@ fun MeasurementDetailScreen(
             .sortedByDescending { it.measuredAt }
     }
     val previous = history.firstOrNull { it.measuredAt < measurement.measuredAt }
-    val (fatMin, fatMax) = healthyFatRange(user?.sex ?: Sex.Male)
-    val fatHigh = measurement.fatPct > fatMax
-    val fatStatus = if (fatHigh) strings.statusHigh else strings.statusNormal
-    val fatColor = if (fatHigh) extra.amber else extra.success
-    val delta = previous?.let { measurement.weightKg - it.weightKg }
-
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.screenRoot()) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -166,164 +149,10 @@ fun MeasurementDetailScreen(
                 )
             }
 
-            // Hero
-            KCard(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.extraLarge,
-                color = extra.heroSurface,
-            ) {
-                Box(Modifier.fillMaxWidth()) {
-                    Column(Modifier.fillMaxWidth().padding(20.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                strings.detailThisWeight,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = extra.onHeroSurfaceVariant,
-                                modifier = Modifier.weight(1f),
-                            )
-                            if (delta != null) {
-                                StatusPill(
-                                    text = strings.detailComparedLast(
-                                        "${arrow(delta)} ${abs(delta).rounded(1)} kg"
-                                    ),
-                                    contentColor = extra.onHeroSurface,
-                                    containerColor = extra.onHeroSurface.copy(alpha = 0.09f),
-                                )
-                            }
-                        }
-                        Row(verticalAlignment = Alignment.Bottom) {
-                            Text(
-                                measurement.weightKg.rounded(1),
-                                style = MaterialTheme.typography.displayLarge,
-                                color = extra.onHeroSurface,
-                            )
-                            Text(
-                                "kg",
-                                style = MaterialTheme.typography.titleLarge,
-                                color = extra.onHeroSurfaceVariant,
-                                modifier = Modifier.padding(start = 6.dp, bottom = 10.dp),
-                            )
-                        }
-                        user?.goalWeightKg?.let { goal ->
-                            val diff = measurement.weightKg - goal
-                            Text(
-                                when {
-                                    diff > 0.05 -> strings.detailGoalLine(
-                                        goalKg = "${goal.rounded(1)} kg",
-                                        diffKg = "${diff.rounded(1)} kg",
-                                    )
-
-                                    diff < -0.05 -> strings.detailGoalExceededLine(
-                                        goalKg = "${goal.rounded(1)} kg",
-                                        extraKg = "${abs(diff).rounded(1)} kg",
-                                    )
-
-                                    else -> strings.detailGoalReached("${goal.rounded(1)} kg")
-                                },
-                                style = MaterialTheme.typography.labelMedium,
-                                color = extra.onHeroSurfaceVariant,
-                                modifier = Modifier.padding(top = 4.dp),
-                            )
-                        }
-                    }
-                    ScaleGlyph(
-                        modifier = Modifier
-                            .align(Alignment.CenterEnd)
-                            .padding(end = 20.dp)
-                            .size(76.dp),
-                        tint = extra.onHeroSurface.copy(alpha = 0.16f),
-                    )
-                }
-            }
-
-            // 体脂 / 心率
-            Row(Modifier.fillMaxWidth().padding(top = 14.dp)) {
-                KCard(Modifier.weight(1f)) {
-                    Column(
-                        Modifier.fillMaxWidth().padding(16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text(
-                            strings.metricFatPct,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        FatRing(
-                            fatPct = measurement.fatPct,
-                            ringColor = fatColor,
-                            modifier = Modifier.padding(top = 8.dp, bottom = 6.dp),
-                        )
-                        Text(
-                            strings.historyFatStatusLine(fatStatus, fatMin, fatMax),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (fatHigh) extra.amber
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                Spacer(Modifier.width(12.dp))
-                KCard(Modifier.weight(1f)) {
-                    Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                Icons.Filled.Favorite,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                strings.metricHeartRate,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Row(verticalAlignment = Alignment.Bottom) {
-                            Text(
-                                "${measurement.heartRate}",
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(top = 6.dp),
-                            )
-                            Text(
-                                "bpm",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
-                            )
-                        }
-                        HeartRateSparkline(Modifier.padding(top = 8.dp))
-                        Text(
-                            strings.historyRestingHeartRate,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-
-            // 身体成分（估算值）
-            Row(
-                Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(strings.resultBodyComposition, style = MaterialTheme.typography.titleSmall)
-                Spacer(Modifier.width(8.dp))
-                StatusPill(
-                    text = strings.estimateBadge,
-                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                )
-                Spacer(Modifier.weight(1f))
-                Icon(
-                    Icons.Outlined.Info,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-
-            EstimateGrid(estimates = measurement.toEstimates())
+            MeasurementSummary(
+                measurement.weightKg, measurement.fatPct, measurement.heartRate,
+                measurement.toEstimates(), user, previous,
+            )
 
             // 原始数据
             KCard(
@@ -350,7 +179,7 @@ fun MeasurementDetailScreen(
                             )
                         }
                         Icon(
-                            Icons.Filled.ExpandMore,
+                            if (rawExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.outline,
                             modifier = Modifier.size(20.dp),
@@ -365,11 +194,11 @@ fun MeasurementDetailScreen(
                             )
                             RawRow(
                                 strings.detailHandsImp,
-                                measurement.handsImp.joinToString(" · "),
+                                measurement.handsImp.joinToString(" · ").ifEmpty { "—" },
                             )
                             RawRow(
                                 strings.metricHeartRate,
-                                "${measurement.heartRate} bpm",
+                                if (measurement.heartRate == 0) strings.noReading else "${measurement.heartRate} bpm",
                             )
                         }
                     }
@@ -402,12 +231,6 @@ fun MeasurementDetailScreen(
             onDismiss = { deleteConfirm = false },
         )
     }
-}
-
-private fun arrow(delta: Double): String = when {
-    delta < 0 -> "↓"
-    delta > 0 -> "↑"
-    else -> ""
 }
 
 @Composable

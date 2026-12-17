@@ -5,17 +5,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,8 +30,8 @@ import xyz.crazyh.kscale3.di.AppContainer
 import xyz.crazyh.kscale3.domain.Measurement
 import xyz.crazyh.kscale3.domain.PairedDevice
 import xyz.crazyh.kscale3.domain.UserProfile
-import xyz.crazyh.kscale3.session.SessionState
 import xyz.crazyh.kscale3.ui.ProfileTab
+import xyz.crazyh.kscale3.ui.components.screenRoot
 import xyz.crazyh.kscale3.ui.i18n.LocalStrings
 import xyz.crazyh.kscale3.ui.preview.previewDevice
 import xyz.crazyh.kscale3.ui.preview.previewMeasurements
@@ -46,7 +41,7 @@ import xyz.crazyh.kscale3.ui.vm.ProfileViewModel
 import xyz.crazyh.kscale3.ui.vm.SessionViewModel
 
 /**
- * 档案页（设计稿 01/03）：顶部「档案」+ 添加成员，二级 Tab 历史与成员。
+ * 档案页（设计稿 01/03）：顶部「档案」，二级 Tab 历史与成员。
  * 历史与成员的筛选/滚动状态由各自 Composable 保存；从详情返回不丢。
  */
 @Composable
@@ -68,7 +63,6 @@ fun ProfileScreen(
     val measurements by vm.measurements.collectAsState()
     val latestByUser by vm.latestByUser.collectAsState()
 
-    val sessionState by sessionVm.sessionState.collectAsState()
     val busy by sessionVm.busyOrUnit.collectAsState()
     val scope = rememberCoroutineScope()
 
@@ -78,7 +72,6 @@ fun ProfileScreen(
         measurements = measurements,
         latestByUser = latestByUser,
         device = device,
-        sessionState = sessionState,
         busy = busy,
         selectedTab = selectedTab,
         onSelectTab = onSelectTab,
@@ -87,9 +80,11 @@ fun ProfileScreen(
         onEditMember = onEditMember,
         onDeleteMember = { user -> scope.launch { sessionVm.deleteUser(user) } },
         onRegister = sessionVm::startRegistration,
-        onCancelSession = sessionVm::cancelSession,
         onOpenMeasurement = onOpenMeasurement,
-        onGoWeigh = onGoWeigh,
+        onGoWeigh = {
+            selectedUser?.let { sessionVm.selectMember(it.id) }
+            onGoWeigh()
+        },
         onGoDevice = onGoDevice,
     )
 }
@@ -102,7 +97,6 @@ internal fun ProfileContent(
     measurements: List<Measurement>,
     latestByUser: Map<Long, Measurement>,
     device: PairedDevice?,
-    sessionState: SessionState,
     busy: Boolean,
     selectedTab: ProfileTab,
     onSelectTab: (ProfileTab) -> Unit,
@@ -111,14 +105,13 @@ internal fun ProfileContent(
     onEditMember: (Long) -> Unit,
     onDeleteMember: (UserProfile) -> Unit,
     onRegister: (UserProfile) -> Unit,
-    onCancelSession: () -> Unit,
     onOpenMeasurement: (Long) -> Unit,
     onGoWeigh: () -> Unit,
     onGoDevice: () -> Unit,
 ) {
     val strings = LocalStrings.current
 
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.screenRoot()) {
         Row(
             Modifier
                 .fillMaxWidth()
@@ -130,13 +123,6 @@ internal fun ProfileContent(
                 style = MaterialTheme.typography.headlineMedium,
                 modifier = Modifier.weight(1f),
             )
-            IconButton(onClick = onAddMember) {
-                Icon(
-                    Icons.Filled.PersonAdd,
-                    contentDescription = strings.profileAddMember,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
         }
 
         ProfileTabRow(selected = selectedTab, onSelect = onSelectTab)
@@ -159,13 +145,11 @@ internal fun ProfileContent(
                 users = users,
                 latestByUser = latestByUser,
                 device = device,
-                sessionState = sessionState,
                 busy = busy,
                 onAddMember = onAddMember,
                 onEditMember = onEditMember,
                 onDeleteMember = onDeleteMember,
                 onRegister = onRegister,
-                onCancelSession = onCancelSession,
             )
         }
     }
@@ -223,7 +207,6 @@ private fun ProfileScreenHistoryPreview() {
             measurements = previewMeasurements,
             latestByUser = mapOf(previewUsers.first().id to previewMeasurements.first()),
             device = previewDevice,
-            sessionState = SessionState.Idle,
             busy = false,
             selectedTab = ProfileTab.History,
             onSelectTab = {},
@@ -232,7 +215,6 @@ private fun ProfileScreenHistoryPreview() {
             onEditMember = {},
             onDeleteMember = {},
             onRegister = {},
-            onCancelSession = {},
             onOpenMeasurement = {},
             onGoWeigh = {},
             onGoDevice = {},
@@ -250,7 +232,6 @@ private fun ProfileScreenMembersPreview() {
             measurements = previewMeasurements,
             latestByUser = mapOf(previewUsers.first().id to previewMeasurements.first()),
             device = previewDevice,
-            sessionState = SessionState.Idle,
             busy = false,
             selectedTab = ProfileTab.Members,
             onSelectTab = {},
@@ -259,7 +240,6 @@ private fun ProfileScreenMembersPreview() {
             onEditMember = {},
             onDeleteMember = {},
             onRegister = {},
-            onCancelSession = {},
             onOpenMeasurement = {},
             onGoWeigh = {},
             onGoDevice = {},
