@@ -1,6 +1,7 @@
 package xyz.crazyh.kscale3.ui.i18n
 
 import androidx.compose.runtime.Immutable
+import xyz.crazyh.kscale3.domain.ThemePreset
 
 /**
  * 全部用户可见文案（中文/英文各一份实现，见 [ZhStrings] / [EnStrings]）。
@@ -301,6 +302,17 @@ interface AppStrings {
     // ---- 设置（重构） ----
     val settingsMyScale: String
     val settingsPreferences: String
+    val settingsColors: String
+    val themeAppearance: String
+    val themeLight: String
+    val themeDark: String
+    val themeDynamic: String
+    val themeUseSystem: String
+    val themeUnavailable: String
+    val themePalette: String
+    val themeBlack: String
+    val themeBlackHint: String
+    fun themeColorName(preset: ThemePreset): String
     val settingsMaintenance: String
     val settingsAdvanced: String
     val settingsDeleteScale: String

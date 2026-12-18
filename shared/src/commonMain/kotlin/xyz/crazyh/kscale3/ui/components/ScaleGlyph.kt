@@ -37,8 +37,8 @@ fun ScaleGlyph(
 ) {
     val colors = MaterialTheme.colorScheme
     val dark = LocalKScaleExtraColors.current.dark
-    val groove = if (dark) Color(0xFF381E72) else Color(0xFF4F378B)
-    val highlight = if (dark) Color(0xFFEADDFF) else Color(0xFFFEF7FF)
+    val groove = if (dark) colors.onPrimary else colors.onPrimaryContainer
+    val highlight = if (dark) colors.onPrimaryContainer else colors.surface
     val strength = remember { floatArrayOf(.65f, .8f, .95f, 1f, .9f, 1f, .95f, 1f, 1f) }
     val dash = remember {
         Path().apply {

@@ -29,6 +29,9 @@ sealed interface Route {
 
     @Serializable
     data object Settings : Route
+
+    @Serializable
+    data object Colors : Route
 }
 
 /** 档案页二级 Tab。 */

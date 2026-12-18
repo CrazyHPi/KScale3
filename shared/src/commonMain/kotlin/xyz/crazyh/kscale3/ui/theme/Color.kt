@@ -22,7 +22,7 @@ internal fun ColorScheme.scaleColors(dark: Boolean) = KScaleExtraColors(
     dark = dark,
     success = primary, successContainer = primaryContainer,
     heroSurface = primaryContainer, onHeroSurface = onPrimaryContainer,
-    onHeroSurfaceVariant = if (dark) onPrimaryContainer else Color(0xFF4F378B),
+    onHeroSurfaceVariant = onPrimaryContainer,
 )
 
 val LocalKScaleExtraColors = staticCompositionLocalOf {

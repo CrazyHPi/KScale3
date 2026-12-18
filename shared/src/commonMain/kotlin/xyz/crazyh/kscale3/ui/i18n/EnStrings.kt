@@ -1,5 +1,7 @@
 package xyz.crazyh.kscale3.ui.i18n
 
+import xyz.crazyh.kscale3.domain.ThemePreset
+
 /** English strings. */
 object EnStrings : AppStrings {
 
@@ -353,6 +355,29 @@ object EnStrings : AppStrings {
 
     override val settingsMyScale: String = "My scale"
     override val settingsPreferences: String = "Preferences"
+    override val settingsColors: String = "Color settings"
+    override val themeAppearance: String = "Appearance"
+    override val themeLight: String = "Light"
+    override val themeDark: String = "Dark"
+    override val themeDynamic: String = "Dynamic color"
+    override val themeUseSystem: String = "Use system colors"
+    override val themeUnavailable: String = "System colors are unavailable on this platform"
+    override val themePalette: String = "Theme color"
+    override val themeBlack: String = "Pure black background"
+    override val themeBlackHint: String = "Use a black background in dark mode for OLED screens"
+    override fun themeColorName(preset: ThemePreset): String = when (preset) {
+        ThemePreset.Default -> "Default"
+        ThemePreset.Indigo -> "Indigo"
+        ThemePreset.Blue -> "Blue"
+        ThemePreset.Cyan -> "Cyan"
+        ThemePreset.Teal -> "Teal"
+        ThemePreset.Green -> "Green"
+        ThemePreset.Amber -> "Amber"
+        ThemePreset.Orange -> "Orange"
+        ThemePreset.Red -> "Red"
+        ThemePreset.Rose -> "Rose"
+        ThemePreset.Orchid -> "Orchid"
+    }
     override val settingsMaintenance: String = "Device maintenance"
     override val settingsAdvanced: String = "Advanced"
     override val settingsDeleteScale: String = "Delete scale"

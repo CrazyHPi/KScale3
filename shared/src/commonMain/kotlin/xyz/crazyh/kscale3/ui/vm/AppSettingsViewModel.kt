@@ -9,9 +9,10 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import xyz.crazyh.kscale3.data.repository.AppSettingsRepository
 import xyz.crazyh.kscale3.domain.LanguageSetting
+import xyz.crazyh.kscale3.domain.ThemeSettings
 
 /**
- * 应用级设置（当前仅界面语言）。挂在根级，与 BLE/设备会话无关。
+ * 应用级设置（界面语言、颜色）。挂在根级，与 BLE/设备会话无关。
  */
 class AppSettingsViewModel(
     private val repository: AppSettingsRepository,
@@ -28,6 +29,21 @@ class AppSettingsViewModel(
                 emit(LanguageSetting.System)
             }
             .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val theme: StateFlow<ThemeSettings?> =
+        repository.observeTheme()
+            .catch { e ->
+                println("[KScale3] read theme failed: ${e.message}")
+                emit(ThemeSettings())
+            }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun setTheme(settings: ThemeSettings) {
+        viewModelScope.launch {
+            runCatching { repository.setTheme(settings) }
+                .onFailure { println("[KScale3] set theme failed: ${it.message}") }
+        }
+    }
 
     fun setLanguage(setting: LanguageSetting) {
         viewModelScope.launch {

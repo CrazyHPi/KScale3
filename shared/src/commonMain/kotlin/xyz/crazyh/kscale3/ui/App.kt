@@ -36,6 +36,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import xyz.crazyh.kscale3.di.AppContainer
 import xyz.crazyh.kscale3.domain.LanguageSetting
+import xyz.crazyh.kscale3.domain.ThemeSettings
 import xyz.crazyh.kscale3.ui.components.RegistrationDialog
 import xyz.crazyh.kscale3.ui.components.ScaleGlyph
 import xyz.crazyh.kscale3.ui.i18n.AppLanguage
@@ -45,6 +46,7 @@ import xyz.crazyh.kscale3.ui.i18n.LocalStrings
 import xyz.crazyh.kscale3.ui.i18n.currentSystemLanguage
 import xyz.crazyh.kscale3.ui.i18n.resolveLanguage
 import xyz.crazyh.kscale3.ui.i18n.stringsFor
+import xyz.crazyh.kscale3.ui.screens.ColorSettingsScreen
 import xyz.crazyh.kscale3.ui.screens.DeviceScanScreen
 import xyz.crazyh.kscale3.ui.screens.MeasurementDetailScreen
 import xyz.crazyh.kscale3.ui.screens.ProfileScreen
@@ -53,6 +55,7 @@ import xyz.crazyh.kscale3.ui.screens.SettingsScreen
 import xyz.crazyh.kscale3.ui.screens.UserEditScreen
 import xyz.crazyh.kscale3.ui.screens.WeighInScreen
 import xyz.crazyh.kscale3.ui.theme.KScaleTheme
+import xyz.crazyh.kscale3.ui.theme.LocalKScaleExtraColors
 import xyz.crazyh.kscale3.ui.vm.AppSettingsViewModel
 import xyz.crazyh.kscale3.ui.vm.DeviceState
 import xyz.crazyh.kscale3.ui.vm.SessionViewModel
@@ -94,17 +97,20 @@ private val TABS = listOf(
 )
 
 /**
- * 应用根 Composable：先读取语言设置（首帧未读到时保持空白，避免先闪中文），
+ * 应用根 Composable：先读取语言和主题设置，避免启动时闪过默认界面，
  * 再按生效语言提供 [LocalStrings]/[LocalAppLanguage]，最后进入三 Tab 导航。
  */
 @Composable
-fun App(container: AppContainer) {
+fun App(container: AppContainer, onDarkThemeChanged: (Boolean) -> Unit = {}) {
     val sessionVm: SessionViewModel = viewModel { SessionViewModel(container) }
     val settingsVm: AppSettingsViewModel = viewModel {
         AppSettingsViewModel(container.appSettingsRepository)
     }
 
-    KScaleTheme {
+    val theme by settingsVm.theme.collectAsState()
+    KScaleTheme(settings = theme ?: return) {
+        val dark = LocalKScaleExtraColors.current.dark
+        LaunchedEffect(dark) { onDarkThemeChanged(dark) }
         val settingOrNull by settingsVm.language.collectAsState()
         val setting = settingOrNull
         if (setting == null) {
@@ -123,6 +129,7 @@ fun App(container: AppContainer) {
                     languageSetting = setting,
                     effectiveLanguage = language,
                     onSetLanguage = settingsVm::setLanguage,
+                    onSetTheme = settingsVm::setTheme,
                 )
             }
         }
@@ -140,6 +147,7 @@ private fun AppScaffold(
     languageSetting: LanguageSetting,
     effectiveLanguage: AppLanguage,
     onSetLanguage: (LanguageSetting) -> Unit,
+    onSetTheme: (ThemeSettings) -> Unit,
 ) {
     val strings = LocalStrings.current
     val navController = rememberNavController()
@@ -307,12 +315,19 @@ private fun AppScaffold(
                         onBack = { navController.popBackStack() },
                     )
                 }
+                composable<Route.Colors> {
+                    ColorSettingsScreen(
+                        onSetTheme = onSetTheme,
+                        onBack = { navController.popBackStack() },
+                    )
+                }
                 composable<Route.Settings> {
                     SettingsScreen(
                         vm = sessionVm,
                         languageSetting = languageSetting,
                         effectiveLanguage = effectiveLanguage,
                         onSetLanguage = onSetLanguage,
+                        onGoColors = { navController.navigate(Route.Colors) },
                         onForgetDevice = {
                             navController.navigate(Route.DeviceScan) {
                                 popUpTo(Route.WeighIn)

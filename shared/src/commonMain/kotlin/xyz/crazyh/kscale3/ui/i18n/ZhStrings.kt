@@ -1,5 +1,7 @@
 package xyz.crazyh.kscale3.ui.i18n
 
+import xyz.crazyh.kscale3.domain.ThemePreset
+
 /** 中文文案（默认语言；现有界面原文逐条迁移自此）。 */
 object ZhStrings : AppStrings {
 
@@ -321,6 +323,29 @@ object ZhStrings : AppStrings {
 
     override val settingsMyScale: String = "我的秤"
     override val settingsPreferences: String = "偏好设置"
+    override val settingsColors: String = "颜色设置"
+    override val themeAppearance: String = "外观模式"
+    override val themeLight: String = "浅色"
+    override val themeDark: String = "深色"
+    override val themeDynamic: String = "动态取色"
+    override val themeUseSystem: String = "使用系统主题色"
+    override val themeUnavailable: String = "当前平台不支持系统取色"
+    override val themePalette: String = "主题颜色"
+    override val themeBlack: String = "纯黑背景"
+    override val themeBlackHint: String = "深色模式下使用纯黑背景，适合 OLED 屏幕"
+    override fun themeColorName(preset: ThemePreset): String = when (preset) {
+        ThemePreset.Default -> "默认"
+        ThemePreset.Indigo -> "靛蓝"
+        ThemePreset.Blue -> "海蓝"
+        ThemePreset.Cyan -> "湖蓝"
+        ThemePreset.Teal -> "青碧"
+        ThemePreset.Green -> "森绿"
+        ThemePreset.Amber -> "琥珀"
+        ThemePreset.Orange -> "暖橙"
+        ThemePreset.Red -> "朱红"
+        ThemePreset.Rose -> "玫红"
+        ThemePreset.Orchid -> "兰紫"
+    }
     override val settingsMaintenance: String = "设备维护"
     override val settingsAdvanced: String = "高级"
     override val settingsDeleteScale: String = "删除秤"

@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.LinkOff
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
@@ -79,6 +80,7 @@ fun SettingsScreen(
     languageSetting: LanguageSetting,
     effectiveLanguage: AppLanguage,
     onSetLanguage: (LanguageSetting) -> Unit,
+    onGoColors: () -> Unit,
     onForgetDevice: () -> Unit,
     onGoDevice: () -> Unit,
 ) {
@@ -115,6 +117,7 @@ fun SettingsScreen(
         effectiveLanguage = effectiveLanguage,
         onSetWeightUnit = vm::setWeightUnit,
         onSetLanguage = onSetLanguage,
+        onGoColors = onGoColors,
         onFactoryReset = {
             scope.launch {
                 if (vm.factoryReset()) onForgetDevice()
@@ -148,6 +151,7 @@ private fun SettingsContent(
     effectiveLanguage: AppLanguage,
     onSetWeightUnit: (WeightUnit) -> Unit,
     onSetLanguage: (LanguageSetting) -> Unit,
+    onGoColors: () -> Unit,
     onFactoryReset: () -> Unit,
     onForgetDevice: () -> Unit,
     onGoDevice: () -> Unit,
@@ -230,6 +234,16 @@ private fun SettingsContent(
                 title = strings.settingsLanguage,
                 value = strings.languageSettingValue(languageSetting, effectiveLanguage),
                 onClick = { showLanguagePicker = true },
+                trailing = { Chevron() },
+            )
+            HorizontalDivider(
+                Modifier.padding(start = 54.dp),
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+            )
+            SettingRow(
+                icon = Icons.Outlined.Palette,
+                title = strings.settingsColors,
+                onClick = onGoColors,
                 trailing = { Chevron() },
             )
             HorizontalDivider(
@@ -537,6 +551,7 @@ private fun SettingsScreenPreview() {
                 effectiveLanguage = AppLanguage.Chinese,
                 onSetWeightUnit = {},
                 onSetLanguage = {},
+                onGoColors = {},
                 onFactoryReset = {},
                 onForgetDevice = {},
                 onGoDevice = {},
